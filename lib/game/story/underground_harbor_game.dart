@@ -50,8 +50,8 @@ class UndergroundHarborGame extends FlameGame
   static const double floor2EnemyStandingOffsetY = 45.0;
   // Big Minion standing offset: moved down around 20px (55px offset) on boss floor
   static const double bigMinionStandingOffsetY = 55.0;
-  // Missile Weapon standing offset: rests directly at the top of Floor 1 platform (floor1Y)
-  static const double missileWeaponStandingOffsetY = 0.0;
+  // Missile Weapon standing offset: moved down around 70px from floor1Y
+  static const double missileWeaponStandingOffsetY = 70.0;
 
   // Spidey start at green door on Floor 3
   static const double startX = 242.0;

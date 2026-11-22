@@ -240,7 +240,7 @@ void main() {
       expect(exitToSurfaceTriggered, isTrue);
     });
 
-    test('Missile weapon is positioned on Floor 1 left side resting at top of platform (floor1Y)', () async {
+    test('Missile weapon is positioned on Floor 1 left side (floor1Y + 70)', () async {
       final game = UndergroundHarborGame();
       game.onGameResize(Vector2(800, 600));
       await game.onLoad();
@@ -248,7 +248,7 @@ void main() {
       final weapon = game.missileWeapon;
       expect(weapon.position.x, closeTo(160.0, 10.0));
       expect(weapon.position.y, equals(UndergroundHarborGame.floor1Y + UndergroundHarborGame.missileWeaponStandingOffsetY));
-      expect(weapon.position.y, equals(652.0));
+      expect(weapon.position.y, equals(722.0));
       expect(weapon.isDestroyed, isFalse);
       expect(weapon.health, equals(200));
 
@@ -582,10 +582,10 @@ void main() {
       expect(game.g1Gun.standingOffsetY, equals(35.0));
       expect(game.boss.standingOffsetY, equals(35.0));
 
-      // Verify missile weapon sits resting at the top of bottom floor platform
+      // Verify missile weapon sits on bottom floor (moved down around 70px from floor1Y)
       expect(game.missileWeapon.position.x, equals(160.0));
       expect(game.missileWeapon.position.y, equals(UndergroundHarborGame.floor1Y + UndergroundHarborGame.missileWeaponStandingOffsetY));
-      expect(game.missileWeapon.position.y, equals(652.0));
+      expect(game.missileWeapon.position.y, equals(722.0));
 
       // Verify ladder guides point exactly at horizontal center and top of ladders
       expect(game.ladder1Guide.position.x, equals(581.0));
