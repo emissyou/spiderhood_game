@@ -7,6 +7,7 @@ import 'package:spideyhood/game/actors/player/spidey.dart';
 import 'package:spideyhood/game/components/damage_number.dart';
 import 'package:spideyhood/game/config/game_config.dart';
 import 'package:spideyhood/game/services/audio_manager.dart';
+import 'package:spideyhood/game/story/underground_harbor_game.dart';
 import 'package:spideyhood/game/story/warehouse_game.dart';
 import 'package:spideyhood/game/story/warehouse_platform.dart';
 
@@ -40,6 +41,7 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
   final double patrolRange;
   final double originX;
   final double groundLevel;
+  final bool isFatalGround;
   final double standingOffsetY;
   final VoidCallback? onDefeated;
 
@@ -114,6 +116,11 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
   static final Paint _visorPaint = Paint()..color = const Color(0xFF10B981);
   static final Paint _beltPaint = Paint()..color = const Color(0xFF022C22);
 
+  bool isFrozen = false;
+  bool isWalkingOut = false;
+  bool isVisible = true;
+  final VoidCallback? onHitByWeb;
+
   ViperGuard({
     required Vector2 position,
     Vector2? size,
@@ -121,7 +128,11 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
     this.groundLevel = 480.0,
     this.standingOffsetY = 0.0,
     this.onDefeated,
+    this.onHitByWeb,
+    this.isFrozen = false,
+    bool? isFatalGround,
   })  : originX = position.x,
+        isFatalGround = isFatalGround ?? (groundLevel > 700.0),
         super(
           position: position,
           size: size ?? Vector2(28, 50),
@@ -185,16 +196,17 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
     } catch (_) {}
   }
 
-  /// Called when struck by Spidey's Web Shot: deals 2 damage and slows minion for 0.4s
+  /// Called when struck by Spidey's Web Shot: deals 2 damage and immobilizes minion for 0.7s
   void hitByWeb(double knockbackDir) {
     if (isDefeated) return;
+    onHitByWeb?.call();
     takeDamage(2, knockbackDir);
-    _webSlowTimer = 0.4;
+    _webSlowTimer = 0.7; // Webbed and unable to move for 0.7s
   }
 
   /// Take damage and knockback from Spidey's attacks (clean small damage number, no comic badges)
-  void takeDamage(int amount, double knockbackDir) {
-    if (isDefeated || _hitCooldownTimer > 0) return;
+  void takeDamage(int amount, [double knockbackDir = 1.0]) {
+    if (isDefeated || isWalkingOut || _hitCooldownTimer > 0) return;
     _hitCooldownTimer = 0.22;
     state = MinionState.hurt;
     _hurtTimer = 0.30;
@@ -227,6 +239,17 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
     }
   }
 
+  /// Jump upward to reach higher platforms or clear gaps
+  void jumpUp([double jumpVelocity = -520.0, double horizontalSpeed = 160.0]) {
+    if (!isGrounded || _jumpCooldown > 0 || _webSlowTimer > 0) return;
+    velocity.y = jumpVelocity;
+    velocity.x = (patrolDirection != 0 ? patrolDirection : 1.0) * horizontalSpeed;
+    isGrounded = false;
+    currentPlatform = null;
+    _jumpCooldown = 1.4;
+    AudioManager.instance.playJump();
+  }
+
   @override
   void update(double dt) {
     super.update(dt);
@@ -244,11 +267,50 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
       _webSlowTimer -= dt;
     }
 
+    if (isWalkingOut) {
+      patrolDirection = 1.0;
+      state = MinionState.running;
+      velocity.x = 115.0;
+      position += velocity * dt;
+      final effectiveGround = groundLevel + standingOffsetY;
+      if (position.y >= effectiveGround) {
+        position.y = effectiveGround;
+        velocity.y = 0;
+        isGrounded = true;
+      }
+      _animTimer += dt;
+      if (_animTimer >= 0.12) {
+        _animTimer = 0.0;
+        final maxFrames = _runSprites.isNotEmpty ? _runSprites.length : 1;
+        _animIndex = (_animIndex + 1) % maxFrames;
+      }
+      if (position.x >= 2180.0) {
+        velocity.setZero();
+        Future.microtask(() {
+          if (isMounted) removeFromParent();
+        });
+      }
+      return;
+    }
+
+    if (isFrozen) {
+      velocity.setZero();
+      if (state != MinionState.hurt && state != MinionState.defeated) {
+        state = MinionState.idle;
+      }
+      _animTimer += dt;
+      if (_idleSprites.isNotEmpty) {
+        _animIndex = (_animTimer / 0.22).floor() % _idleSprites.length;
+      }
+      return;
+    }
+
     if (isDefeated) {
       velocity.y += GameConfig.gravity.y * dt;
       position += velocity * dt;
-      if (position.y >= groundLevel) {
-        position.y = groundLevel;
+      final effectiveGround = groundLevel + standingOffsetY;
+      if (position.y >= effectiveGround) {
+        position.y = effectiveGround;
         velocity.setZero();
       }
       return;
@@ -258,8 +320,9 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
       _hurtTimer -= dt;
       velocity.y += GameConfig.gravity.y * dt;
       position += velocity * dt;
-      if (position.y >= groundLevel) {
-        position.y = groundLevel;
+      final effectiveGround = groundLevel + standingOffsetY;
+      if (position.y >= effectiveGround) {
+        position.y = effectiveGround;
         velocity.setZero();
         isGrounded = true;
       }
@@ -285,8 +348,8 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
       return;
     }
 
-    // Speed multiplier: 20% speed while web slowed
-    final speedFactor = _webSlowTimer > 0 ? 0.20 : 1.0;
+    // Speed multiplier: 0% speed while web slowed / immobilized (unable to move for 0.7s)
+    final speedFactor = _webSlowTimer > 0 ? 0.0 : 1.0;
 
     // Intelligent AI: follow / chase the player, jump to platform, and attack
     bool chasingPlayer = false;
@@ -314,7 +377,7 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
           // If in close attack range (< 44px horizontally and < 28px vertically): Attack!
           if (dx.abs() < 44.0 && dy.abs() < 28.0) {
             velocity.x = 0;
-            if (_attackCooldown <= 0) {
+            if (_attackCooldown <= 0 && _webSlowTimer <= 0) {
               state = _random.nextBool() ? MinionState.punching : MinionState.kicking;
               _attackTimer = 0.32;
               _attackCooldown = 1.1;
@@ -361,16 +424,18 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
           }
         }
       } else {
-        // Moonlit Rooftop Cityscape & other arenas:
-        // Engage player when player approaches this building
-        if (dx.abs() < 350.0 && dy.abs() < 120.0) {
+        // Moonlit Rooftop Cityscape & other arenas (e.g. Manhattan Harbor):
+        // Engage player when player approaches (in multi-floor Part 4, only when on the same floor level)
+        final isMultiFloor = (game is UndergroundHarborGame) || (parent?.parent is UndergroundHarborGame);
+        final maxAllowedDy = isMultiFloor ? 65.0 : 140.0;
+        if (dx.abs() < 480.0 && dy.abs() < maxAllowedDy) {
           chasingPlayer = true;
           patrolDirection = dx >= 0 ? 1.0 : -1.0;
 
           // If in close attack range: punch or kick Spidey!
           if (dx.abs() < 46.0 && dy.abs() < 32.0) {
             velocity.x = 0;
-            if (_attackCooldown <= 0) {
+            if (_attackCooldown <= 0 && _webSlowTimer <= 0) {
               state = _random.nextBool() ? MinionState.punching : MinionState.kicking;
               _attackTimer = 0.32;
               _attackCooldown = 1.1;
@@ -381,9 +446,9 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
               return;
             }
           } else {
-            // Keep guard safely on its rooftop platform without falling into pit
+            // Keep guard safely on its rooftop platform without falling into pit (on multi-floor, allow pursuit along catwalks)
             bool atPlatformEdge = false;
-            if (currentPlatform != null) {
+            if (currentPlatform != null && !isMultiFloor) {
               final platLeft = currentPlatform!.position.x;
               final platRight = platLeft + currentPlatform!.size.x;
               if ((position.x <= platLeft + 14.0 && patrolDirection < 0) ||
@@ -398,6 +463,12 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
             } else {
               velocity.x = patrolDirection * chaseSpeed * speedFactor;
               state = MinionState.running;
+
+              if (isMultiFloor && isGrounded && _jumpCooldown <= 0 && _webSlowTimer <= 0) {
+                if (dy < -18.0 && dx.abs() < 240.0) {
+                  jumpUp(-520.0, 160.0);
+                }
+              }
             }
           }
         }
@@ -423,7 +494,7 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
       final platLeft = currentPlatform!.position.x;
       final platRight = platLeft + currentPlatform!.size.x;
       if (position.x >= platLeft - 8.0 && position.x <= platRight + 8.0 && velocity.y >= 0) {
-        position.y = currentPlatform!.position.y + standingOffsetY;
+        position.y = currentPlatform!.getYAt(position.x) + standingOffsetY;
         velocity.y = 0;
         isGrounded = true;
       } else {
@@ -438,13 +509,14 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
 
     position += velocity * dt;
 
-    if (position.y >= groundLevel) {
-      position.y = groundLevel;
+    final effectiveGround = groundLevel + standingOffsetY;
+    if (position.y >= effectiveGround) {
+      position.y = effectiveGround;
       velocity.y = 0;
       isGrounded = true;
       currentPlatform = null;
-      // In rooftop levels (groundLevel > 600), falling off the building into the alley is fatal!
-      if (groundLevel > 600.0 && !isDefeated) {
+      // In rooftop levels (groundLevel > 700 / isFatalGround), falling off the building into the alley is fatal!
+      if (isFatalGround && !isDefeated) {
         isDefeated = true;
         health = 0;
         onDefeated?.call();
@@ -497,6 +569,7 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
 
   @override
   void render(Canvas canvas) {
+    if (!isVisible) return;
     super.render(canvas);
 
     canvas.save();

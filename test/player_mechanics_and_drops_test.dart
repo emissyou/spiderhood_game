@@ -48,7 +48,7 @@ void main() {
       expect(spidey.health, equals(3));
     });
 
-    test('Web fluid has max 10 swings, consumes 1 per swing, and regenerates slower (0.75/s)', () {
+    test('Web fluid has max 10 swings, consumes 1 per swing, and regenerates slower (0.25/s)', () {
       final spidey = Spidey(position: Vector2(100, 496));
       expect(spidey.webFluid, equals(10.0));
       expect(Spidey.maxWebFluid, equals(10));
@@ -68,9 +68,9 @@ void main() {
       spidey.shootWeb(Vector2(100, 100));
       expect(spidey.webAnchor, isNull);
 
-      // Regenerates steadily over time (0.75 units / sec)
+      // Regenerates steadily over time (0.25 units / sec -> 0.5 after 2.0s)
       spidey.update(2.0);
-      expect(spidey.webFluid, greaterThanOrEqualTo(1.4));
+      expect(spidey.webFluid, greaterThanOrEqualTo(0.49));
       expect(spidey.webFluid, lessThanOrEqualTo(10.0));
     });
 

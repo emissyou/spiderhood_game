@@ -3,13 +3,15 @@ import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 
+import 'package:spideyhood/game/actors/enemies/big_minion.dart';
+import 'package:spideyhood/game/actors/enemies/minion_with_gun.dart';
 import 'package:spideyhood/game/actors/enemies/thug.dart';
 import 'package:spideyhood/game/actors/enemies/viper_boss.dart';
 import 'package:spideyhood/game/actors/enemies/viper_guard.dart';
-import 'package:spideyhood/game/actors/enemies/minion_with_gun.dart';
 import 'package:spideyhood/game/components/building.dart';
 import 'package:spideyhood/game/components/damage_number.dart';
 import 'package:spideyhood/game/components/ground.dart';
+import 'package:spideyhood/game/components/missile_weapon.dart';
 import 'package:spideyhood/game/components/web_ammo.dart';
 import 'package:spideyhood/game/components/web_mark.dart';
 import 'package:spideyhood/game/config/game_config.dart';
@@ -144,6 +146,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
   double _moveInput = 0.0;
   int _jumpCount = 0;
   WarehousePlatform? currentPlatform;
+  WarehousePlatform? droppedPlatform;
   double _platformDropTimer = 0.0;
 
   // Combat state (Hearts system, Web Fluid limit & Skill Cooldown)
@@ -158,27 +161,39 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
   double? maxSwingDuration;
   double _currentSwingDuration = 0.0;
   double skillShotHeightOffset = 0.0;
-  int health = maxHealth;
+  double? damagePerHitOverride;
+  double health = maxHealth.toDouble();
   bool get isDefeated => health <= 0;
   static const int maxWebFluid = 10;
+  int? maxWebFluidOverride;
+  int get effectiveMaxWebFluid => maxWebFluidOverride ?? maxWebFluid;
   double webFluid = 10.0;
-  static const double webFluidRegenRate = 0.75;
+  static const double webFluidRegenRate = 0.25; // Slower recharge: 1 fluid every 4.0 seconds (0.25/s)
+  double? webFluidRegenRateOverride;
+  double get effectiveWebFluidRegenRate => webFluidRegenRateOverride ?? webFluidRegenRate;
   static const double skill1CooldownMax = 3.0;
+  double? skill1CooldownMaxOverride;
+  double get effectiveSkill1CooldownMax => skill1CooldownMaxOverride ?? skill1CooldownMax;
   double skill1Cooldown = 0.0;
   double shieldTimer = 0.0;
+  double _shieldAnimTimer = 0.0;
   double _invulnerableTimer = 0.0;
   bool? isGodMode;
+  bool isVisible = true;
   bool get activeGodMode => isGodMode ?? GameConfig.godMode;
+  void toggleGodMode() => isGodMode = !activeGodMode;
 
   // World bounds for current level/stage
   final double groundLevel;
   final double worldWidth;
+  final double standingOffsetY;
 
   Spidey({
     required Vector2 position,
     Vector2? size,
     this.groundLevel = GameConfig.groundY,
     this.worldWidth = GameConfig.bgWidth,
+    this.standingOffsetY = 0.0,
     this.isGodMode,
   }) : super(
           position: position,
@@ -341,7 +356,12 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
     if (state == SpideyState.swinging) {
       releaseWeb();
     }
-    if (currentPlatform != null || (isGrounded && position.y < groundLevel - 15.0)) {
+    // Only drop down if actually standing on an elevated platform above the ground
+    final effectiveGround = groundLevel + standingOffsetY;
+    final onElevatedPlatform = position.y < effectiveGround - 15.0 &&
+        (currentPlatform == null || (currentPlatform!.position.y + standingOffsetY) < effectiveGround - 15.0);
+    if (onElevatedPlatform) {
+      droppedPlatform = currentPlatform;
       currentPlatform = null;
       isGrounded = false;
       ignorePlatformLanding = true;
@@ -362,13 +382,17 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
       AudioManager.instance.playButtonClick();
       return;
     }
+    // If already swinging, release with boost momentum before attaching new web
+    if (state == SpideyState.swinging) {
+      releaseWeb(withBoost: true);
+    }
     if (swingCooldownMax > 0) {
       swingCooldown = swingCooldownMax;
     }
     if (!activeGodMode) {
       webFluid = math.max(0.0, webFluid - 1.0);
     } else {
-      webFluid = maxWebFluid.toDouble();
+      webFluid = effectiveMaxWebFluid.toDouble();
     }
     currentPlatform = null;
     // If target is too low, raise it slightly so Spidey can swing
@@ -387,7 +411,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
     final offset = (position - Vector2(0, size.y / 2)) - effectiveAnchor;
     swingAngle = math.atan2(offset.x, offset.y);
     // Bound initial swing angle within realistic pendulum limits
-    swingAngle = swingAngle.clamp(-1.25, 1.25);
+    swingAngle = swingAngle.clamp(-1.40, 1.40);
 
     // Convert full velocity vector (horizontal + vertical fall momentum) into tangential swing velocity:
     // v_theta = v_x * cos(theta) - v_y * sin(theta)
@@ -445,6 +469,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
     state = SpideyState.jumping;
     _jumpTimer = 0.0;
     _currentJumpIndex = 0;
+    swingCooldown = 0.0; // Instantly ready to swing again upon release
   }
 
   /// Perform combat punch (Punch 1, 18 damage)
@@ -538,6 +563,26 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
       }
     }
 
+    for (final comp in parent!.children.whereType<BigMinion>().toList()) {
+      if (!comp.isDefeated && attackBox.overlaps(comp.toRect())) {
+        final d = (comp.position.x - position.x).abs();
+        if (d < closestDist) {
+          closestDist = d;
+          closestEnemy = comp;
+        }
+      }
+    }
+
+    for (final comp in parent!.children.whereType<MissileWeapon>().toList()) {
+      if (!comp.isDestroyed && (attackBox.overlaps(comp.toRect()) || (position.x - comp.position.x).abs() < (isKick ? 90.0 : 75.0))) {
+        final d = (comp.position.x - position.x).abs();
+        if (d < closestDist) {
+          closestDist = d;
+          closestEnemy = comp;
+        }
+      }
+    }
+
     if (closestEnemy != null) {
       if (closestEnemy is Thug) {
         closestEnemy.takeDamage(damage, dir * (knockback / 320.0));
@@ -547,6 +592,10 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
         closestEnemy.takeDamage(damage, dir * (knockback / 320.0));
       } else if (closestEnemy is MinionWithGun) {
         closestEnemy.takeDamage(damage, dir * (knockback / 320.0));
+      } else if (closestEnemy is BigMinion) {
+        closestEnemy.takeDamage(damage);
+      } else if (closestEnemy is MissileWeapon) {
+        closestEnemy.takeDamage(damage);
       }
       _hasHitInCurrentAttack = true;
     }
@@ -557,7 +606,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
     if (health <= 0) return;
     if (activeGodMode) {
       // In Godmode, Spidey is completely invincible (infinite health)
-      health = effectiveMaxHealth;
+      health = effectiveMaxHealth.toDouble();
       AudioManager.instance.playButtonClick();
       Future.microtask(() {
         if (parent != null) {
@@ -590,8 +639,8 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
     if (_invulnerableTimer > 0) return;
 
     _invulnerableTimer = 0.8;
-    final heartDamage = amount >= 30 ? 2 : 1;
-    health = math.max(0, health - heartDamage);
+    final double heartDamage = damagePerHitOverride ?? (amount >= 30 ? 2.0 : 1.0);
+    health = math.max(0.0, health - heartDamage);
     AudioManager.instance.playPunch();
 
     // Spawn damage indicator above Spider-Man safely
@@ -608,15 +657,23 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
     });
   }
 
-  /// Perform Skill 1 (Web Shot projectile blast, 35 damage, 3.0s cooldown)
+  /// Perform Skill 1 (Web Shot projectile blast, 35 damage, cooldown, costs 1 web fluid)
   void useSkill1() {
-    if (!activeGodMode && skill1Cooldown > 0) return;
+    if (!activeGodMode && (skill1Cooldown > 0 || webFluid < 1.0)) {
+      if (webFluid < 1.0 && skill1Cooldown <= 0) {
+        AudioManager.instance.playButtonClick();
+      }
+      return;
+    }
     if (state == SpideyState.attacking || state == SpideyState.kicking || state == SpideyState.skill1) return;
     if (state == SpideyState.swinging) {
       releaseWeb();
     }
 
-    skill1Cooldown = activeGodMode ? 0.0 : skill1CooldownMax;
+    if (!activeGodMode) {
+      webFluid = math.max(0.0, webFluid - 1.0);
+    }
+    skill1Cooldown = activeGodMode ? 0.0 : effectiveSkill1CooldownMax;
     state = SpideyState.skill1;
     _skill1Timer = skill1Duration;
     _currentSkill1Index = 0;
@@ -627,9 +684,10 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
   void _fireSkill1Ammo() {
     if (parent == null) return;
     final dir = isFacingRight ? 1.0 : -1.0;
-    final handX = position.x + dir * (size.x * 0.82);
-    // Adjusted upward so the web shot aligns directly with Spidey's outstretched hand
-    final handY = position.y - (size.y * 1.02) - skillShotHeightOffset;
+    // Hand position calculated directly from skill_1 frame sprite (x: 209, y: 100 on 210x280)
+    final handForward = (104.5 / 230.0) * size.y;
+    final handX = position.x + dir * handForward;
+    final handY = position.y - (177.0 / 230.0) * size.y - skillShotHeightOffset;
     const ammoW = 78.0;
     final spawnPos = Vector2(handX + dir * (ammoW * 0.5), handY);
     final ammo = WebAmmo(
@@ -643,28 +701,30 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
   @override
   void update(double dt) {
     super.update(dt);
+    _shieldAnimTimer += dt;
 
     if (swingCooldown > 0) {
       swingCooldown = math.max(0.0, swingCooldown - dt);
     }
 
-    // Timers: Invulnerability, Shield, Skill Cooldown & Fast Web Fluid Regeneration
+    // Timers: Invulnerability, Shield, Skill Cooldown & Web Fluid Regeneration
     if (_platformDropTimer > 0) {
       _platformDropTimer = math.max(0.0, _platformDropTimer - dt);
       if (_platformDropTimer <= 0) {
         ignorePlatformLanding = false;
+        droppedPlatform = null;
       }
     }
 
     if (activeGodMode) {
-      health = effectiveMaxHealth;
-      webFluid = maxWebFluid.toDouble();
+      health = effectiveMaxHealth.toDouble();
+      webFluid = effectiveMaxWebFluid.toDouble();
       skill1Cooldown = 0.0;
     } else {
       if (_invulnerableTimer > 0) _invulnerableTimer = math.max(0.0, _invulnerableTimer - dt);
       if (shieldTimer > 0) shieldTimer = math.max(0.0, shieldTimer - dt);
       if (skill1Cooldown > 0) skill1Cooldown = math.max(0.0, skill1Cooldown - dt);
-      webFluid = math.min(maxWebFluid.toDouble(), webFluid + (webFluidRegenRate * dt));
+      webFluid = math.min(effectiveMaxWebFluid.toDouble(), webFluid + (effectiveWebFluidRegenRate * dt));
     }
 
     // Update animated idle sequence (frames 1..8 slower and relaxed, 9..11 fast animation)
@@ -813,8 +873,8 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
 
       swingAngle += angularVelocity * dt;
 
-      // Realistic pendulum limits: ~75 degrees from vertical
-      const maxSwingAngle = 1.30;
+      // Realistic pendulum limits: ~80 degrees from vertical
+      const maxSwingAngle = 1.40;
       if (swingAngle > maxSwingAngle) {
         swingAngle = maxSwingAngle;
         if (angularVelocity > 0) angularVelocity = 0;
@@ -837,9 +897,29 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
     position = centerPos + Vector2(0, size.y / 2);
 
     // Never swing below the ground level
-    if (position.y >= groundLevel) {
-      position.y = groundLevel;
+    final effectiveGround = groundLevel + standingOffsetY;
+    if (position.y >= effectiveGround) {
+      position.y = effectiveGround;
       releaseWeb();
+    }
+
+    // Platform floor collision during swing: prevent clipping through elevated catwalks & platforms
+    if (parent != null) {
+      final platforms = parent!.children.whereType<WarehousePlatform>();
+      for (final plat in platforms) {
+        final platLeft = plat.position.x;
+        final platRight = platLeft + plat.size.x;
+        final platSurface = plat.position.y + standingOffsetY;
+        if (position.x >= platLeft - 8.0 && position.x <= platRight + 8.0) {
+          if (position.y >= platSurface - 4.0 && position.y <= platSurface + 24.0) {
+            position.y = platSurface;
+            currentPlatform = plat;
+            isGrounded = true;
+            releaseWeb();
+            break;
+          }
+        }
+      }
     }
 
     // Solid building wall collision during swing: prevent clipping through below rooftop
@@ -847,7 +927,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
       final platforms = parent!.children.whereType<WarehousePlatform>();
       final halfW = size.x * 0.28;
       for (final plat in platforms) {
-        if (plat.size.y <= 60.0) continue; // skip thin catwalks
+        if (!plat.isSolidWall || plat.size.y <= 60.0 || plat.size.x >= 2000.0) continue; // only solid building walls
         final platLeft = plat.position.x;
         final platRight = platLeft + plat.size.x;
         final platTop = plat.position.y;
@@ -924,7 +1004,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
           position.x <= platRight + 8.0 &&
           velocity.y >= 0 &&
           state != SpideyState.swinging) {
-        position.y = currentPlatform!.position.y;
+        position.y = currentPlatform!.getYAt(position.x) + standingOffsetY;
         velocity.y = 0;
         isGrounded = true;
         _jumpCount = 0;
@@ -948,7 +1028,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
       final platforms = parent!.children.whereType<WarehousePlatform>();
       final halfW = size.x * 0.28;
       for (final plat in platforms) {
-        if (plat.size.y <= 60.0) continue; // skip thin catwalks
+        if (!plat.isSolidWall || plat.size.y <= 60.0 || plat.size.x >= 2000.0) continue; // only solid building walls
         final platLeft = plat.position.x;
         final platRight = platLeft + plat.size.x;
         final platTop = plat.position.y;
@@ -970,11 +1050,14 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
     }
 
     // Hard boundary: Spidey will never fall below the ground surface
-    if (position.y >= groundLevel) {
-      position.y = groundLevel;
+    final effectiveGround = groundLevel + standingOffsetY;
+    if (position.y >= effectiveGround) {
+      position.y = effectiveGround;
       velocity.y = 0;
       isGrounded = true;
       currentPlatform = null;
+      droppedPlatform = null;
+      ignorePlatformLanding = false;
       _jumpCount = 0;
       _jumpTimer = 0.0;
       _currentJumpIndex = 0;
@@ -1001,18 +1084,21 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
   void onCollision(Set<Vector2> intersectionPoints, PositionComponent other) {
     super.onCollision(intersectionPoints, other);
 
-    // During special cutscenes, do not prematurely land on platforms
+    // During special cutscenes or platform drop, do not land on ignored platform
     if (ignorePlatformLanding && other is WarehousePlatform) {
-      return;
+      if (droppedPlatform == null || other == droppedPlatform) {
+        return;
+      }
     }
 
     if (other is Building || other is Ground || other is WarehousePlatform) {
       final surfaceTop = other.position.y;
       final playerBottom = position.y;
+      final targetSurfaceY = surfaceTop + standingOffsetY;
 
       // Landing on top of surface
-      if (velocity.y >= 0 && (playerBottom - surfaceTop).abs() < 18) {
-        position.y = surfaceTop;
+      if (velocity.y >= 0 && (playerBottom - targetSurfaceY).abs() < 18) {
+        position.y = targetSurfaceY;
         velocity.y = 0;
         isGrounded = true;
         if (other is WarehousePlatform) {
@@ -1035,10 +1121,11 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
 
   @override
   void render(Canvas canvas) {
+    if (!isVisible) return;
     super.render(canvas);
 
     // Ground contact shadow (anchors character firmly to the ground)
-    final shadowY = groundLevel - position.y;
+    final shadowY = (groundLevel + standingOffsetY) - position.y;
     final shadowScale = (1.0 - (shadowY / 200.0)).clamp(0.2, 1.0);
     final shadowAlpha = (0.55 * shadowScale).clamp(0.0, 0.55);
     final shadowRect = Rect.fromCenter(
@@ -1093,22 +1180,107 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
       }
     }
 
-    // Invulnerable Shield Bubble (golden barrier active for 1 second)
+    // Invulnerable Shield Bubble (Enhanced Holographic Forcefield with Glowing Effects & Details)
     if (shieldTimer > 0) {
-      final shieldPaint = Paint()
-        ..color = const Color(0xFFFACC15).withValues(alpha: 0.35)
-        ..style = PaintingStyle.fill;
-      final borderPaint = Paint()
-        ..color = const Color(0xFFEAB308).withValues(alpha: 0.9)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0;
+      final shieldCenter = Offset(0, -size.y * 0.5);
+      final pulse = math.sin(_shieldAnimTimer * 8.0) * 0.15 + 0.85;
       final shieldRect = Rect.fromCenter(
-        center: Offset(0, -size.y * 0.5),
-        width: size.x * 1.5,
-        height: size.y * 1.25,
+        center: shieldCenter,
+        width: size.x * 1.55,
+        height: size.y * 1.28,
       );
-      canvas.drawOval(shieldRect, shieldPaint);
+
+      // 1. Radiant Glowing Halo (Ambient Backlight)
+      final glowPaint = Paint()
+        ..color = const Color(0xFFFACC15).withValues(alpha: 0.45 * pulse)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10.0);
+      canvas.drawOval(shieldRect.inflate(5.0), glowPaint);
+
+      // 2. Dual-Tone Forcefield Fill (Luminous Radial Gradient)
+      final fillPaint = Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFFFEF08A).withValues(alpha: 0.45),
+            const Color(0xFFFACC15).withValues(alpha: 0.28),
+            const Color(0xFFD97706).withValues(alpha: 0.48),
+          ],
+          stops: const [0.0, 0.65, 1.0],
+        ).createShader(shieldRect);
+      canvas.drawOval(shieldRect, fillPaint);
+
+      // 3. Cyber Shield Lattice & Energy Rib Details
+      final latticePaint = Paint()
+        ..color = const Color(0xFFFEF08A).withValues(alpha: 0.42 * pulse)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0;
+      // Concentric inner energy ring
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: shieldCenter,
+          width: shieldRect.width * 0.70,
+          height: shieldRect.height * 0.70,
+        ),
+        latticePaint,
+      );
+      // Horizontal equator energy line
+      canvas.drawLine(
+        Offset(shieldCenter.dx - shieldRect.width * 0.48, shieldCenter.dy),
+        Offset(shieldCenter.dx + shieldRect.width * 0.48, shieldCenter.dy),
+        latticePaint,
+      );
+      // Latitude energy arcs
+      canvas.drawLine(
+        Offset(shieldCenter.dx - shieldRect.width * 0.35, shieldCenter.dy - shieldRect.height * 0.25),
+        Offset(shieldCenter.dx + shieldRect.width * 0.35, shieldCenter.dy - shieldRect.height * 0.25),
+        latticePaint,
+      );
+      canvas.drawLine(
+        Offset(shieldCenter.dx - shieldRect.width * 0.35, shieldCenter.dy + shieldRect.height * 0.25),
+        Offset(shieldCenter.dx + shieldRect.width * 0.35, shieldCenter.dy + shieldRect.height * 0.25),
+        latticePaint,
+      );
+
+      // 4. Dual Glowing Borders
+      // Outer electric contour
+      final borderPaint = Paint()
+        ..color = const Color(0xFFFDE047).withValues(alpha: 0.95)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2;
       canvas.drawOval(shieldRect, borderPaint);
+
+      // Inner laser highlight edge
+      final innerRimPaint = Paint()
+        ..color = Colors.white.withValues(alpha: 0.85)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0;
+      canvas.drawOval(shieldRect.deflate(2.2), innerRimPaint);
+
+      // 5. Holographic Specular Glint Arc (Curved Top-Left Sheen)
+      final glintPaint = Paint()
+        ..color = Colors.white.withValues(alpha: 0.90)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..strokeCap = StrokeCap.round;
+      canvas.drawArc(
+        shieldRect.deflate(3.2),
+        math.pi * 1.15,
+        math.pi * 0.42,
+        false,
+        glintPaint,
+      );
+
+      // 6. Orbiting Energy Sparkles / Nodes
+      final sparkPaint = Paint()..color = const Color(0xFFFFFBEB);
+      final sparkGlow = Paint()
+        ..color = const Color(0xFFFACC15).withValues(alpha: 0.6)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.5);
+      for (int i = 0; i < 3; i++) {
+        final angle = _shieldAnimTimer * 5.0 + (i * (math.pi * 2 / 3));
+        final sx = shieldCenter.dx + math.cos(angle) * (shieldRect.width * 0.52);
+        final sy = shieldCenter.dy + math.sin(angle) * (shieldRect.height * 0.52);
+        canvas.drawCircle(Offset(sx, sy), 4.0, sparkGlow);
+        canvas.drawCircle(Offset(sx, sy), 2.2, sparkPaint);
+      }
     }
 
     // Flip horizontally when facing left

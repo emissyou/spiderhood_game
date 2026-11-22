@@ -90,13 +90,13 @@ class MoonlitRooftopGame extends FlameGame
     // 2. Rooftop Platforms accurately leveled to visual rooftop parapets:
     // Platform height equals the full height of each building down to the bottom of the map (mapHeight = 724)
     platforms.addAll([
-      WarehousePlatform(position: Vector2(0, 414), size: Vector2(192, mapHeight - 414)),    // Building 1 (Height: 310)
-      WarehousePlatform(position: Vector2(323, 536), size: Vector2(209, mapHeight - 536)),  // Building 2 (Height: 188, lessen 7 left, 2 right)
-      WarehousePlatform(position: Vector2(675, 460), size: Vector2(215, mapHeight - 460)),  // Building 3 (Height: 264, lessen 5 left)
-      WarehousePlatform(position: Vector2(888, 549), size: Vector2(130, mapHeight - 549)),  // Building 3 ledge (Height: 175)
-      WarehousePlatform(position: Vector2(1212, 491), size: Vector2(239, mapHeight - 491)), // Building 4 (Height: 233, lessen 4 left, 2 right)
-      WarehousePlatform(position: Vector2(1641, 500), size: Vector2(212, mapHeight - 500)), // Building 5 (Height: 224, lessen 6 left, 2 right)
-      WarehousePlatform(position: Vector2(1987, 472), size: Vector2(185, mapHeight - 472)), // Building 6 (Height: 252, lessen 7 left)
+      WarehousePlatform(position: Vector2(0, 414), size: Vector2(192, mapHeight - 414), isSolidWall: true),    // Building 1 (Height: 310)
+      WarehousePlatform(position: Vector2(323, 536), size: Vector2(209, mapHeight - 536), isSolidWall: true),  // Building 2 (Height: 188, lessen 7 left, 2 right)
+      WarehousePlatform(position: Vector2(675, 460), size: Vector2(215, mapHeight - 460), isSolidWall: true),  // Building 3 (Height: 264, lessen 5 left)
+      WarehousePlatform(position: Vector2(888, 549), size: Vector2(130, mapHeight - 549), isSolidWall: true),  // Building 3 ledge (Height: 175)
+      WarehousePlatform(position: Vector2(1212, 491), size: Vector2(239, mapHeight - 491), isSolidWall: true), // Building 4 (Height: 233, lessen 4 left, 2 right)
+      WarehousePlatform(position: Vector2(1641, 500), size: Vector2(212, mapHeight - 500), isSolidWall: true), // Building 5 (Height: 224, lessen 6 left, 2 right)
+      WarehousePlatform(position: Vector2(1987, 472), size: Vector2(185, mapHeight - 472), isSolidWall: true), // Building 6 (Height: 252, lessen 7 left)
     ]);
 
     for (final p in platforms) {
@@ -137,6 +137,7 @@ class MoonlitRooftopGame extends FlameGame
     player = Spidey(
       position: Vector2(80, 414),
       groundLevel: mapHeight,
+      isGodMode: false,
     );
     // Part 2 mechanics: 3 Hearts life, no health regen, max 1.0s swing hold, shorter swing, shorter release, longer cooldown, higher skill shot
     player.maxHearts = 3;
@@ -155,34 +156,36 @@ class MoonlitRooftopGame extends FlameGame
     _spawnDropAt(Vector2(420, 536), DropType.webFluid);
     _spawnDropAt(Vector2(1320, 491), DropType.shield);
 
-    // 6. Rooftop Patrol Guards on intermediate buildings (lowered by 20px onto rooftop parapets)
+    // 6. Rooftop Patrol Guards on intermediate buildings (lowered by 15px onto rooftop parapets)
     final guardPositions = [
-      Vector2(780, 480),   // Building 3 (platform 460 + 20)
-      Vector2(1350, 511),  // Building 4 (platform 491 + 20)
-      Vector2(1750, 520),  // Building 5 (platform 500 + 20)
+      Vector2(780, 475),   // Building 3 (platform 460 + 15)
+      Vector2(1350, 506),  // Building 4 (platform 491 + 15)
+      Vector2(1750, 515),  // Building 5 (platform 500 + 15)
     ];
     for (int i = 0; i < guardPositions.length; i++) {
       final guard = ViperGuard(
         position: guardPositions[i],
         groundLevel: mapHeight,
         patrolRange: 100.0,
-        standingOffsetY: 20.0,
+        standingOffsetY: 15.0,
         onDefeated: () {
           defeatedEnemies++;
           checkMissionCompletion();
         },
       );
-      guard.currentPlatform = _findPlatformAt(guardPositions[i].x, guardPositions[i].y);
+      guard.currentPlatform = _findPlatformAt(guardPositions[i].x, guardPositions[i].y - 15.0);
       guard.isGrounded = true;
       world.add(guard);
     }
 
-    // 7. Marksman Minion (minion_wgun) on the Last Building (lowered by 20px: platform 472 + 20 = 492)
+    // 7. Marksman Minion (minion_wgun) on the Last Building (lowered by 23px: platform 472 + 23 = 495)
     gunMinion = MinionWithGun(
-      position: Vector2(2080, 492),
+      position: Vector2(2080, 495),
       groundLevel: mapHeight,
       minPatrolX: 2010.0,
       maxPatrolX: 2150.0,
+      standingOffsetY: 23.0,
+      shootAcrossArena: true,
       onDefeated: () {
         defeatedEnemies++;
         checkMissionCompletion();

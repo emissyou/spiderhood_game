@@ -41,7 +41,7 @@ class _LoadingScreenState extends State<LoadingScreen> {
     _idleAnimTimer = Timer.periodic(const Duration(milliseconds: 140), (timer) {
       if (!mounted) return;
       setState(() {
-        _idleFrame = (_idleFrame % 11) + 1;
+        _idleFrame = (_idleFrame % 8) + 1;
       });
     });
   }

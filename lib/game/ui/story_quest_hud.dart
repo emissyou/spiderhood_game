@@ -713,9 +713,16 @@ class _StoryQuestHudState extends State<StoryQuestHud> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: const Color(0xFFFACC15).withValues(alpha: 0.2),
+        color: const Color(0xFFFACC15).withValues(alpha: 0.25),
         borderRadius: BorderRadius.circular(4),
         border: Border.all(color: const Color(0xFFFACC15), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFFACC15).withValues(alpha: 0.65),
+            blurRadius: 6,
+            spreadRadius: 1,
+          ),
+        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

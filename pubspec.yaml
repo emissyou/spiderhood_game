@@ -85,14 +85,27 @@ flutter:
     - assets/images/enemies/minion_wgun/hurt/
     - assets/images/enemies/minion_wgun/shoot effeck/
     - assets/images/enemies/minion_wgun/walk/
+    - assets/images/enemies/big_minion/
+    - assets/images/enemies/big_minion/idle/
+    - assets/images/enemies/big_minion/walk/
+    - assets/images/enemies/big_minion/punch/
+    - assets/images/enemies/big_minion/skill/
+    - assets/images/enemies/big_minion/defeated/
     - assets/images/comic_fx/
     - assets/images/drop/
+    - assets/images/missle_weapon/
     - assets/images/environment/
     - assets/images/story/part_1/
     - assets/images/story/part_1/starting_scenario/
     - assets/images/story/part_1/escape_scenario/
     - assets/images/story/part_1/after_escape_scenario/
     - assets/images/story/part_2/
+    - assets/images/story/part_2/part_2.1/
+    - assets/images/story/part_2/part_2.2/
+    - assets/images/story/part_3/
+    - assets/images/story/part_4/
+    - assets/images/story/part_5/
+    - assets/images/story/part_6/
     - assets/images/story/enemy/minion/
     - assets/images/story/enemy/minion/idle/
     - assets/images/story/enemy/minion/running/
@@ -108,6 +121,12 @@ flutter:
     - assets/images/story/enemy/boss/attack/skill/
     - assets/images/story/enemy/boss/hurt/
     - assets/images/story/enemy/boss/defeated/
+    - assets/images/story/enemy/boss/enchance_boss/
+    - assets/images/story/enemy/boss/enchance_boss/fly_idle/
+    - assets/images/story/enemy/boss/enchance_boss/flying/
+    - assets/images/story/enemy/boss/enchance_boss/attack/
+    - assets/images/story/enemy/boss/enchance_boss/attack_effect/
+    - assets/images/story/enemy/boss/enchance_boss/skill_2/
     - assets/images/ui/
     - assets/audio/sfx/
     - assets/audio/bgm/

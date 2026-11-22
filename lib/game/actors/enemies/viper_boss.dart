@@ -8,6 +8,7 @@ import 'package:spideyhood/game/actors/player/spidey.dart';
 import 'package:spideyhood/game/components/damage_number.dart';
 import 'package:spideyhood/game/config/game_config.dart';
 import 'package:spideyhood/game/services/audio_manager.dart';
+import 'package:spideyhood/game/story/underground_harbor_game.dart';
 import 'package:spideyhood/game/story/warehouse_game.dart';
 import 'package:spideyhood/game/story/warehouse_platform.dart';
 
@@ -162,11 +163,25 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
   static final Paint _bossVestPaint = Paint()..color = const Color(0xFF7F1D1D);
   static final Paint _bossVisorPaint = Paint()..color = const Color(0xFFF59E0B);
 
+  final VoidCallback? onDefeated;
+  bool isVisible = true;
+  final bool escapesAtLowHealth;
+  bool isFrozen = false;
+  bool isWalkingOut = false;
+  final double standingOffsetY;
+  bool isAggroEnabled;
+
   ViperBoss({
     required Vector2 position,
     Vector2? size,
     this.groundLevel = 480.0,
-  }) : super(
+    this.standingOffsetY = 0.0,
+    BossState initialBossState = BossState.meetingMinions,
+    this.escapesAtLowHealth = true,
+    this.isAggroEnabled = true,
+    this.onDefeated,
+  }) : bossState = initialBossState,
+       super(
           position: position,
           size: size ?? Vector2(38, 68),
           anchor: Anchor.bottomCenter,
@@ -248,21 +263,23 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
 
   /// Web Shot projectile hit: deals damage (unless invulnerable) and applies 0.4s slow
   void hitByWeb(double knockbackDir) {
-    if (bossState == BossState.waitingRightInvulnerable || bossState == BossState.escaping) {
+    if (!isAggroEnabled || bossState == BossState.waitingRightInvulnerable || bossState == BossState.escaping) {
       _showImmuneFx();
       return;
     }
     takeDamage(2, knockbackDir);
-    _webSlowTimer = 0.4;
+    _webSlowTimer = 0.7;
   }
 
   /// Take damage and knockback from Spidey's punches, kicks, and webs
-  void takeDamage(int amount, double knockbackDir) {
-    if (bossState == BossState.waitingRightInvulnerable ||
+  void takeDamage(int amount, [double knockbackDir = 1.0]) {
+    if (!isAggroEnabled ||
+        isWalkingOut ||
+        bossState == BossState.waitingRightInvulnerable ||
         bossState == BossState.escaping ||
         bossState == BossState.escaped ||
         _hitCooldownTimer > 0) {
-      if (bossState == BossState.waitingRightInvulnerable) {
+      if (!isAggroEnabled || bossState == BossState.waitingRightInvulnerable) {
         _showImmuneFx();
       }
       return;
@@ -295,6 +312,14 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
       ),
     );
 
+    if (health <= 0) {
+      health = 0;
+      bossState = BossState.escaped;
+      onDefeated?.call();
+      removeFromParent();
+      return;
+    }
+
     // MILESTONE 1: Health becomes half (<= 50%) -> Activate Skill (Enrage, Critical Damage & Hard Defense)
     if (!hasTriggeredEnrage && health <= (maxHp * 0.50)) {
       hasTriggeredEnrage = true;
@@ -306,7 +331,7 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
     }
 
     // MILESTONE 2: Health becomes 10% -> Summon 5 minions, run away, and disappear!
-    if (!hasTriggeredEscape && health <= (maxHp * 0.10)) {
+    if (escapesAtLowHealth && !hasTriggeredEscape && health <= (maxHp * 0.10)) {
       hasTriggeredEscape = true;
       bossState = BossState.escaping;
       patrolDirection = 1.0;
@@ -317,12 +342,6 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
       // Allow the minions to be mounted before escape can be triggered
       Future.microtask(() { escapeMinionsPending = false; });
       return;
-    }
-
-    if (health <= 0) {
-      health = 0;
-      bossState = BossState.escaped;
-      removeFromParent();
     }
   }
 
@@ -379,6 +398,35 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
     if (_skillCooldown > 0) _skillCooldown -= dt;
 
     final speedFactor = _webSlowTimer > 0 ? 0.25 : 1.0;
+
+    if (isWalkingOut) {
+      patrolDirection = 1.0;
+      animPose = BossAnimPose.running;
+      velocity.x = 110.0;
+      _applyMovementAndPhysics(dt);
+      _updateAnimation(dt, 0.12);
+      if (position.x >= 2180.0) {
+        velocity.setZero();
+        Future.microtask(() {
+          if (isMounted) removeFromParent();
+        });
+      }
+      return;
+    }
+
+    if (isFrozen) {
+      animPose = BossAnimPose.idle;
+      velocity.setZero();
+      _updateAnimation(dt, 0.20);
+      return;
+    }
+
+    if (!isAggroEnabled) {
+      animPose = BossAnimPose.idle;
+      velocity.setZero();
+      _updateAnimation(dt, 0.25);
+      return;
+    }
 
     // 1. Cutscene meeting state
     if (bossState == BossState.meetingMinions) {
@@ -477,12 +525,23 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
         _hurtTimer -= dt;
       }
 
-      if (parent != null && game is WarehouseGame) {
-        final player = (game as WarehouseGame).player;
-        final dx = player.position.x - position.x;
-        final dy = player.position.y - position.y;
+      if (parent != null) {
+        final player = (game is WarehouseGame)
+            ? (game as WarehouseGame).player
+            : parent!.children.whereType<Spidey>().firstOrNull;
+        if (player != null) {
+          final dx = player.position.x - position.x;
+          final dy = (player.position.y - position.y).abs();
 
-        patrolDirection = dx >= 0 ? 1.0 : -1.0;
+          // In Chapter 4 Underground Facility, Boss stays on Floor 1 and only engages when player reaches Floor 1
+          final isMultiFloor = (game is UndergroundHarborGame) || (parent?.parent is UndergroundHarborGame);
+          if (isMultiFloor && dy > 70.0) {
+            velocity.x = 0;
+            animPose = BossAnimPose.idle;
+            return;
+          }
+
+          patrolDirection = dx >= 0 ? 1.0 : -1.0;
 
         // In close range (< 46px horizontal, < 30px vertical): Attack!
         // Even when taking damage, the boss still attacks when off cooldown!
@@ -557,6 +616,7 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
           }
         }
       }
+    }
 
       _applyMovementAndPhysics(dt);
       _updateAnimation(dt, 0.12);
@@ -569,7 +629,7 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
       final platLeft = currentPlatform!.position.x;
       final platRight = platLeft + currentPlatform!.size.x;
       if (position.x >= platLeft - 8.0 && position.x <= platRight + 8.0 && velocity.y >= 0) {
-        position.y = currentPlatform!.position.y;
+        position.y = currentPlatform!.getYAt(position.x) + standingOffsetY;
         velocity.y = 0;
         isGrounded = true;
       } else {
@@ -625,9 +685,10 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
 
     if (other is WarehousePlatform) {
       final platTop = other.position.y;
+      final targetY = platTop + standingOffsetY;
       final bossBottom = position.y;
-      if (velocity.y >= 0 && bossBottom >= platTop - 12.0 && bossBottom <= platTop + 24.0) {
-        position.y = platTop;
+      if (velocity.y >= 0 && bossBottom >= targetY - 12.0 && bossBottom <= targetY + 24.0) {
+        position.y = targetY;
         velocity.y = 0;
         isGrounded = true;
         currentPlatform = other;
@@ -650,6 +711,7 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
 
   @override
   void render(Canvas canvas) {
+    if (!isVisible) return;
     super.render(canvas);
 
     canvas.save();

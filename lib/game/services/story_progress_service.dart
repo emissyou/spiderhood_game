@@ -48,7 +48,7 @@ class StoryProgressService {
         _currentPart = (data['currentPart'] as num?)?.toInt() ?? 1;
         _maxPartReached = (data['maxPartReached'] as num?)?.toInt() ?? _currentPart;
         if (_currentPart < 1) _currentPart = 1;
-        if (_currentPart > 3) _currentPart = 3;
+        if (_currentPart > 5) _currentPart = 5;
         if (_maxPartReached < _currentPart) _maxPartReached = _currentPart;
       }
     } catch (_) {
@@ -60,7 +60,7 @@ class StoryProgressService {
 
   /// Sets current story part and persists
   Future<void> setPart(int part) async {
-    _currentPart = part.clamp(1, 3);
+    _currentPart = part.clamp(1, 5);
     if (_currentPart > _maxPartReached) {
       _maxPartReached = _currentPart;
     }
@@ -92,6 +92,24 @@ class StoryProgressService {
     await setPart(3);
   }
 
+  /// Marks Part 3 as completed and advances to Part 4 (Underground Harbor)
+  Future<void> completePart3() async {
+    _maxPartReached = 4;
+    await setPart(4);
+  }
+
+  /// Marks Part 4 as completed (Underground Cleared, advances to Part 5 Surface Showdown)
+  Future<void> completePart4() async {
+    _maxPartReached = 5;
+    await setPart(5);
+  }
+
+  /// Marks Part 5 as completed (Final Surface Boss Showdown Cleared)
+  Future<void> completePart5() async {
+    _maxPartReached = 5;
+    await setPart(5);
+  }
+
   /// Resets story progression back to Chapter 1, Part 1
   Future<void> resetStory({bool resetAllUnlocked = false}) async {
     if (resetAllUnlocked) {
@@ -103,6 +121,10 @@ class StoryProgressService {
   /// Label for current part
   String get currentPartTitle {
     switch (_currentPart) {
+      case 5:
+        return 'PART 5: HARBOR SURFACE SHOWDOWN';
+      case 4:
+        return 'PART 4: UNDERGROUND HARBOR';
       case 3:
         return 'PART 3: MANHATTAN HARBOR';
       case 2:

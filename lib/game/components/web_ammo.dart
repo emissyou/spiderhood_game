@@ -6,6 +6,7 @@ import 'package:spideyhood/game/actors/enemies/thug.dart';
 import 'package:spideyhood/game/actors/enemies/viper_boss.dart';
 import 'package:spideyhood/game/actors/enemies/viper_guard.dart';
 import 'package:spideyhood/game/actors/enemies/minion_with_gun.dart';
+import 'package:spideyhood/game/components/missile_weapon.dart';
 import 'package:spideyhood/game/components/web_mark.dart';
 
 /// Web projectile shot during Spidey's Skill 1 attack.
@@ -15,6 +16,7 @@ class WebAmmo extends PositionComponent with CollisionCallbacks, HasGameReferenc
   final double speed;
   final double maxDistance;
   double _distanceTraveled = 0.0;
+  bool _hasCollided = false;
 
   Sprite? _ammoSprite;
 
@@ -38,7 +40,10 @@ class WebAmmo extends PositionComponent with CollisionCallbacks, HasGameReferenc
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    add(RectangleHitbox());
+    add(RectangleHitbox(
+      size: Vector2(78, 60),
+      position: Vector2(0, 0),
+    ));
 
     // Load web ammo sprite using web swing strand asset
     try {
@@ -54,6 +59,7 @@ class WebAmmo extends PositionComponent with CollisionCallbacks, HasGameReferenc
 
   @override
   void update(double dt) {
+    if (_hasCollided) return;
     super.update(dt);
 
     final moveDist = speed * dt;
@@ -62,35 +68,46 @@ class WebAmmo extends PositionComponent with CollisionCallbacks, HasGameReferenc
 
     // Proactive overlap check so fast-moving projectile never tunnels or misses
     if (parent != null) {
-      final ammoBox = toRect().inflate(8.0);
-      for (final boss in parent!.children.whereType<ViperBoss>()) {
+      final baseBox = toRect();
+      final ammoBox = Rect.fromLTRB(
+        baseBox.left - 8.0,
+        baseBox.top - 8.0,
+        baseBox.right + 8.0,
+        baseBox.bottom + 42.0,
+      );
+      final p = parent!;
+      for (final boss in p.children.whereType<ViperBoss>().toList()) {
         if (boss.bossState != BossState.escaped && ammoBox.overlaps(boss.toRect())) {
+          _hasCollided = true;
           boss.hitByWeb(direction);
-          parent?.add(WebMark(position: position.clone()));
+          p.add(WebMark(position: position.clone()));
           removeFromParent();
           return;
         }
       }
-      for (final guard in parent!.children.whereType<ViperGuard>()) {
+      for (final guard in p.children.whereType<ViperGuard>().toList()) {
         if (!guard.isDefeated && ammoBox.overlaps(guard.toRect())) {
+          _hasCollided = true;
           guard.hitByWeb(direction);
-          parent?.add(WebMark(position: position.clone()));
+          p.add(WebMark(position: position.clone()));
           removeFromParent();
           return;
         }
       }
-      for (final gunMinion in parent!.children.whereType<MinionWithGun>()) {
+      for (final gunMinion in p.children.whereType<MinionWithGun>().toList()) {
         if (!gunMinion.isDefeated && ammoBox.overlaps(gunMinion.toRect())) {
+          _hasCollided = true;
           gunMinion.hitByWeb(direction);
-          parent?.add(WebMark(position: position.clone()));
+          p.add(WebMark(position: position.clone()));
           removeFromParent();
           return;
         }
       }
-      for (final thug in parent!.children.whereType<Thug>()) {
+      for (final thug in p.children.whereType<Thug>().toList()) {
         if (!thug.isDefeated && ammoBox.overlaps(thug.toRect())) {
+          _hasCollided = true;
           thug.takeDamage(35, direction);
-          parent?.add(WebMark(position: position.clone()));
+          p.add(WebMark(position: position.clone()));
           removeFromParent();
           return;
         }
@@ -99,6 +116,7 @@ class WebAmmo extends PositionComponent with CollisionCallbacks, HasGameReferenc
 
     // Despawn if out of range or off-screen
     if (_distanceTraveled >= maxDistance || position.x < -100) {
+      _hasCollided = true;
       removeFromParent();
     }
   }
@@ -117,6 +135,10 @@ class WebAmmo extends PositionComponent with CollisionCallbacks, HasGameReferenc
       removeFromParent();
     } else if (other is ViperGuard && !other.isDefeated) {
       other.hitByWeb(direction);
+      parent?.add(WebMark(position: position.clone()));
+      removeFromParent();
+    } else if (other is MissileWeapon && !other.isDestroyed) {
+      other.takeDamage(35);
       parent?.add(WebMark(position: position.clone()));
       removeFromParent();
     }

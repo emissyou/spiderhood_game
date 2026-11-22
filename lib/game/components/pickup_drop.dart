@@ -19,6 +19,7 @@ class PickupDrop extends PositionComponent with CollisionCallbacks, HasGameRefer
   double _verticalVelocity;
   bool _isGrounded;
   bool _isCollected = false;
+  bool isVisible = true;
 
   Sprite? _sprite;
 
@@ -110,7 +111,7 @@ class PickupDrop extends PositionComponent with CollisionCallbacks, HasGameRefer
     switch (type) {
       case DropType.heal:
         if (!player.allowHealthRegen) return;
-        player.health = math.min(player.health + 1, player.effectiveMaxHealth);
+        player.health = math.min(player.health + 1.0, player.effectiveMaxHealth.toDouble());
         AudioManager.instance.playPunch();
         parent?.add(
           DamageNumber(
@@ -121,7 +122,7 @@ class PickupDrop extends PositionComponent with CollisionCallbacks, HasGameRefer
         );
         break;
       case DropType.webFluid:
-        player.webFluid = math.min(player.webFluid + 5.0, Spidey.maxWebFluid.toDouble());
+        player.webFluid = math.min(player.webFluid + 5.0, player.effectiveMaxWebFluid.toDouble());
         AudioManager.instance.playWebShoot();
         parent?.add(
           DamageNumber(
@@ -144,7 +145,7 @@ class PickupDrop extends PositionComponent with CollisionCallbacks, HasGameRefer
         break;
       case DropType.compoundV:
         player.skill1Cooldown = 0.0;
-        player.webFluid = Spidey.maxWebFluid.toDouble();
+        player.webFluid = player.effectiveMaxWebFluid.toDouble();
         AudioManager.instance.playSwing();
         parent?.add(
           DamageNumber(
@@ -159,10 +160,67 @@ class PickupDrop extends PositionComponent with CollisionCallbacks, HasGameRefer
 
   @override
   void render(Canvas canvas) {
+    if (!isVisible) return;
     super.render(canvas);
 
     // Smooth floating bobbing motion (floating higher above ground/platform)
     final bobY = (math.sin(_bobTimer * 4.0) * 3.5) - 12.0;
+    final center = Offset(0, -size.y * 0.5 + bobY);
+
+    // Glowing Effects & Details for Shield Drop (Applied to all parts)
+    if (type == DropType.shield) {
+      final pulse = math.sin(_bobTimer * 5.0) * 0.18 + 0.82;
+
+      // 1. Radiant Outer Glow Halo
+      final glowPaint = Paint()
+        ..color = const Color(0xFFFACC15).withValues(alpha: 0.55 * pulse)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10.0);
+      canvas.drawCircle(center, 15.0 * pulse, glowPaint);
+
+      // 2. Rotating Cyber-Tech Diamond Energy Ring
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      canvas.rotate(_bobTimer * 1.5);
+      final diamondPaint = Paint()
+        ..color = const Color(0xFFFDE047).withValues(alpha: 0.75 * pulse)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4;
+      const dSize = 15.0;
+      final diamondPath = Path()
+        ..moveTo(0, -dSize)
+        ..lineTo(dSize, 0)
+        ..lineTo(0, dSize)
+        ..lineTo(-dSize, 0)
+        ..close();
+      canvas.drawPath(diamondPath, diamondPaint);
+      canvas.restore();
+
+      // 3. Orbiting Energy Sparkles
+      final sparkPaint = Paint()..color = const Color(0xFFFFFBEB);
+      final sparkGlow = Paint()
+        ..color = const Color(0xFFFACC15).withValues(alpha: 0.7)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5);
+      for (int i = 0; i < 4; i++) {
+        final angle = -_bobTimer * 2.8 + (i * (math.pi * 0.5));
+        final dist = 16.5 + math.sin(_bobTimer * 6.0 + i) * 1.5;
+        final px = center.dx + math.cos(angle) * dist;
+        final py = center.dy + math.sin(angle) * dist;
+        canvas.drawCircle(Offset(px, py), 3.0, sparkGlow);
+        canvas.drawCircle(Offset(px, py), 1.6, sparkPaint);
+      }
+    } else {
+      // Gentle colored aura for other pickup items
+      final auraColor = switch (type) {
+        DropType.heal => const Color(0xFF10B981),
+        DropType.webFluid => const Color(0xFF38BDF8),
+        DropType.compoundV => const Color(0xFFA855F7),
+        DropType.shield => const Color(0xFFFACC15),
+      };
+      final auraPaint = Paint()
+        ..color = auraColor.withValues(alpha: 0.35)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6.0);
+      canvas.drawCircle(center, 12.0, auraPaint);
+    }
 
     // Render drop sprite cleanly
     if (_sprite != null) {
@@ -172,21 +230,78 @@ class PickupDrop extends PositionComponent with CollisionCallbacks, HasGameRefer
         size: size,
       );
     } else {
-      // Fallback rect without circles
-      final fbColor = switch (type) {
-        DropType.heal => const Color(0xFF10B981),
-        DropType.webFluid => const Color(0xFF38BDF8),
-        DropType.shield => const Color(0xFFFACC15),
-        DropType.compoundV => const Color(0xFFA855F7),
-      };
-      final fbPaint = Paint()..color = fbColor;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(-size.x * 0.5, -size.y + bobY, size.x, size.y),
-          const Radius.circular(4),
-        ),
-        fbPaint,
-      );
+      if (type == DropType.shield) {
+        // High-detail procedural shield crest fallback
+        final w = size.x;
+        final h = size.y;
+        final top = -size.y + bobY;
+        final left = -w * 0.5;
+
+        final shieldPath = Path()
+          ..moveTo(left, top + 4)
+          ..quadraticBezierTo(0, top, left + w, top + 4)
+          ..lineTo(left + w, top + h * 0.55)
+          ..quadraticBezierTo(left + w * 0.8, top + h * 0.85, 0, top + h)
+          ..quadraticBezierTo(left + w * 0.2, top + h * 0.85, left, top + h * 0.55)
+          ..close();
+
+        // Golden gradient body
+        final shieldGrad = Paint()
+          ..shader = LinearGradient(
+            colors: [const Color(0xFFFEF08A), const Color(0xFFEAB308), const Color(0xFFB45309)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ).createShader(Rect.fromLTWH(left, top, w, h));
+        canvas.drawPath(shieldPath, shieldGrad);
+
+        // Bold metallic border
+        final shieldBorder = Paint()
+          ..color = const Color(0xFFFFFBEB)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6;
+        canvas.drawPath(shieldPath, shieldBorder);
+
+        // Inner crest cross / emblem
+        final emblemPaint = Paint()
+          ..color = Colors.white.withValues(alpha: 0.9)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.0;
+        final midY = top + h * 0.42;
+        canvas.drawLine(Offset(0, top + 6), Offset(0, top + h * 0.75), emblemPaint);
+        canvas.drawLine(Offset(-w * 0.28, midY), Offset(w * 0.28, midY), emblemPaint);
+      } else {
+        // Fallback rect without circles
+        final fbColor = switch (type) {
+          DropType.heal => const Color(0xFF10B981),
+          DropType.webFluid => const Color(0xFF38BDF8),
+          DropType.shield => const Color(0xFFFACC15),
+          DropType.compoundV => const Color(0xFFA855F7),
+        };
+        final fbPaint = Paint()..color = fbColor;
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(-size.x * 0.5, -size.y + bobY, size.x, size.y),
+            const Radius.circular(4),
+          ),
+          fbPaint,
+        );
+      }
+    }
+
+    // Top-right 4-point star sparkle glint on Shield Drop
+    if (type == DropType.shield) {
+      final starCenter = Offset(center.dx + 7.0, center.dy - 10.0);
+      final starGlow = Paint()
+        ..color = const Color(0xFFFEF08A).withValues(alpha: 0.85)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5);
+      canvas.drawCircle(starCenter, 3.5, starGlow);
+
+      final starPaint = Paint()
+        ..color = Colors.white
+        ..strokeWidth = 1.3
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(Offset(starCenter.dx - 4.5, starCenter.dy), Offset(starCenter.dx + 4.5, starCenter.dy), starPaint);
+      canvas.drawLine(Offset(starCenter.dx, starCenter.dy - 4.5), Offset(starCenter.dx, starCenter.dy + 4.5), starPaint);
     }
   }
 }

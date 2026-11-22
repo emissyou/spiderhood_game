@@ -127,6 +127,48 @@ class _ModeSelectScreenState extends State<ModeSelectScreen> {
                         }
                       },
                     ),
+                    const SizedBox(height: 12),
+
+                    // Choice 4: Part 4
+                    _buildPartSelectionTile(
+                      partNumber: 4,
+                      title: 'PART 4: UNDERGROUND HARBOR FACILITY',
+                      subtitle: '3-floor facility, catwalk ladders & Viper Warlord boss showdown',
+                      accentColor: const Color(0xFFEF4444),
+                      isActive: story.currentPart == 4,
+                      onTap: () async {
+                        Navigator.of(ctx).pop();
+                        AudioManager.instance.resumeBgmIfSuspended();
+                        await story.saveProgress(4);
+                        if (context.mounted) {
+                          Navigator.of(context).pushReplacement(
+                            MaterialPageRoute(builder: (_) => const StoryPart3Screen()),
+                          );
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Choice 5: Part 5
+                    _buildPartSelectionTile(
+                      partNumber: 5,
+                      title: 'PART 5: HARBOR SURFACE SHOWDOWN',
+                      subtitle: '1v1 final showdown with Viper Warlord on the surface dock',
+                      accentColor: const Color(0xFFF59E0B),
+                      isActive: story.currentPart == 5,
+                      onTap: () async {
+                        Navigator.of(ctx).pop();
+                        AudioManager.instance.resumeBgmIfSuspended();
+                        await story.saveProgress(5);
+                        if (context.mounted) {
+                          Navigator.of(context).pushReplacement(
+                            MaterialPageRoute(
+                              builder: (_) => const HarborScreen(isFinalBossShowdown: true),
+                            ),
+                          );
+                        }
+                      },
+                    ),
                     const SizedBox(height: 16),
 
                     Row(
@@ -342,51 +384,76 @@ class _ModeSelectScreenState extends State<ModeSelectScreen> {
                             final isWide = constraints.maxWidth > 580;
 
                             final currentPart = StoryProgressService.instance.currentPart;
+                            final isPart4 = currentPart == 4;
                             final isPart3 = currentPart == 3;
                             final isPart2 = currentPart == 2;
 
                             final storyCard = _buildModeCard(
                               context: context,
                               title: 'STORY MODE',
-                              badgeText: isPart3
-                                  ? 'PART 3: HARBOR DOCKS'
-                                  : (isPart2 ? 'PART 2: ROOFTOPS' : 'CHAPTER 1: THE VIPERS'),
-                              badgeColor: isPart3
-                                  ? const Color(0xFFF59E0B)
-                                  : (isPart2 ? const Color(0xFF38BDF8) : PixelColors.yellow),
+                              badgeText: isPart4
+                                  ? 'PART 4: UNDERGROUND HARBOR'
+                                  : (isPart3
+                                      ? 'PART 3: HARBOR DOCKS'
+                                      : (isPart2 ? 'PART 2: ROOFTOPS' : 'CHAPTER 1: THE VIPERS')),
+                              badgeColor: isPart4
+                                  ? const Color(0xFFEF4444)
+                                  : (isPart3
+                                      ? const Color(0xFFF59E0B)
+                                      : (isPart2 ? const Color(0xFF38BDF8) : PixelColors.yellow)),
                               badgeTextColor: Colors.black,
                               icon: Icons.menu_book,
-                              accentColor: isPart3 ? const Color(0xFFF59E0B) : const Color(0xFF00F0FF),
-                              description: isPart3
-                                  ? 'The Viper Syndicate is smuggling illegal munitions through the docks! Infiltrate Manhattan Harbor, swing across cargo cranes, and neutralize the patrol!'
-                                  : (isPart2
-                                      ? 'The Viper Warlord fled across Manhattan! Scale the skyscrapers under the moonlight and neutralize the armed marksman!'
-                                      : 'Stop The Vipers from constructing Vulture\'s catastrophic weapon. Infiltrate clandestine bases starting with the Abandoned Factory!'),
-                              features: isPart3
+                              accentColor: isPart4
+                                  ? const Color(0xFFEF4444)
+                                  : (isPart3 ? const Color(0xFFF59E0B) : const Color(0xFF00F0FF)),
+                              description: isPart4
+                                  ? 'Infiltrate the 3-floor underground harbor facility! Descend the catwalk ladders, neutralize gun marksmen, and defeat Viper Warlord and his Big Minions!'
+                                  : (isPart3
+                                      ? 'The Viper Syndicate is smuggling illegal munitions through the docks! Infiltrate Manhattan Harbor, swing across cargo cranes, and neutralize the patrol!'
+                                      : (isPart2
+                                          ? 'The Viper Warlord fled across Manhattan! Scale the skyscrapers under the moonlight and neutralize the armed marksman!'
+                                          : 'Stop The Vipers from constructing Vulture\'s catastrophic weapon. Infiltrate clandestine bases starting with the Abandoned Factory!')),
+                              features: isPart4
                                   ? [
-                                      '• Chapter 3: Manhattan Harbor Docks',
-                                      '• Checkpoint: Cargo Cranes & Waterfront Piers',
-                                      '• Armed Patrols & Cargo Ship Combat',
+                                      '• Chapter 4: Underground Harbor Facility',
+                                      '• 3-Floor Catwalk Platforms & Vertical Ladders',
+                                      '• Final Boss Battle: Viper Warlord & 2 Big Minions',
                                     ]
-                                  : (isPart2
+                                  : (isPart3
                                       ? [
-                                          '• Chapter 1: The Viper Syndicate',
-                                          '• Checkpoint: Moonlit Rooftop Cityscape',
-                                          '• Marksman Minion & Skyline Combat',
+                                          '• Chapter 3: Manhattan Harbor Docks',
+                                          '• Checkpoint: Cargo Cranes & Waterfront Piers',
+                                          '• Armed Patrols & Cargo Ship Combat',
                                         ]
-                                      : [
-                                          '• Chapter 1: The Viper Syndicate',
-                                          '• Bank Heist Mystery & Device Map',
-                                          '• Scenario 1: The Abandoned Factory',
-                                        ]),
-                              buttonText: isPart3
-                                  ? 'CONTINUE (PART 3) ▶'
-                                  : (isPart2 ? 'CONTINUE (PART 2) ▶' : 'PLAY STORY MODE ▶'),
-                              buttonColor: isPart3 ? const Color(0xFFF59E0B) : const Color(0xFF00F0FF),
-                              buttonTextColor: Colors.black,
+                                      : (isPart2
+                                          ? [
+                                              '• Chapter 1: The Viper Syndicate',
+                                              '• Checkpoint: Moonlit Rooftop Cityscape',
+                                              '• Marksman Minion & Skyline Combat',
+                                            ]
+                                          : [
+                                              '• Chapter 1: The Viper Syndicate',
+                                              '• Bank Heist Mystery & Device Map',
+                                              '• Scenario 1: The Abandoned Factory',
+                                            ])),
+                              buttonText: isPart4
+                                  ? 'CONTINUE (PART 4) ▶'
+                                  : (isPart3
+                                      ? 'CONTINUE (PART 3) ▶'
+                                      : (isPart2 ? 'CONTINUE (PART 2) ▶' : 'PLAY STORY MODE ▶')),
+                              buttonColor: isPart4
+                                  ? const Color(0xFFEF4444)
+                                  : (isPart3 ? const Color(0xFFF59E0B) : const Color(0xFF00F0FF)),
+                              buttonTextColor: isPart4 ? Colors.white : Colors.black,
                               onPressed: () {
                                 AudioManager.instance.resumeBgmIfSuspended();
-                                if (isPart3) {
+                                if (isPart4) {
+                                  Navigator.of(context).pushReplacement(
+                                    MaterialPageRoute(
+                                      builder: (_) => const StoryPart3Screen(),
+                                    ),
+                                  );
+                                } else if (isPart3) {
                                   Navigator.of(context).pushReplacement(
                                     MaterialPageRoute(
                                       builder: (_) => const HarborScreen(),
@@ -426,7 +493,7 @@ class _ModeSelectScreenState extends State<ModeSelectScreen> {
                                           text: 'PART 1 ▶',
                                           color: const Color(0xFF10B981),
                                           textColor: Colors.black,
-                                          fontSize: 9.0,
+                                          fontSize: 8.5,
                                           padding: const EdgeInsets.symmetric(vertical: 7),
                                           onPressed: () async {
                                             AudioManager.instance.resumeBgmIfSuspended();
@@ -439,13 +506,13 @@ class _ModeSelectScreenState extends State<ModeSelectScreen> {
                                           },
                                         ),
                                       ),
-                                      const SizedBox(width: 6),
+                                      const SizedBox(width: 4),
                                       Expanded(
                                         child: PixelButton(
                                           text: 'PART 2 ▶',
                                           color: const Color(0xFF38BDF8),
                                           textColor: Colors.black,
-                                          fontSize: 9.0,
+                                          fontSize: 8.5,
                                           padding: const EdgeInsets.symmetric(vertical: 7),
                                           onPressed: () async {
                                             AudioManager.instance.resumeBgmIfSuspended();
@@ -458,13 +525,13 @@ class _ModeSelectScreenState extends State<ModeSelectScreen> {
                                           },
                                         ),
                                       ),
-                                      const SizedBox(width: 6),
+                                      const SizedBox(width: 4),
                                       Expanded(
                                         child: PixelButton(
                                           text: 'PART 3 ▶',
                                           color: const Color(0xFFF59E0B),
                                           textColor: Colors.black,
-                                          fontSize: 9.0,
+                                          fontSize: 8.5,
                                           padding: const EdgeInsets.symmetric(vertical: 7),
                                           onPressed: () async {
                                             AudioManager.instance.resumeBgmIfSuspended();
@@ -472,6 +539,46 @@ class _ModeSelectScreenState extends State<ModeSelectScreen> {
                                             if (context.mounted) {
                                               Navigator.of(context).pushReplacement(
                                                 MaterialPageRoute(builder: (_) => const HarborScreen()),
+                                              );
+                                            }
+                                          },
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: PixelButton(
+                                          text: 'PART 4 ▶',
+                                          color: const Color(0xFFEF4444),
+                                          textColor: Colors.white,
+                                          fontSize: 8.5,
+                                          padding: const EdgeInsets.symmetric(vertical: 7),
+                                          onPressed: () async {
+                                            AudioManager.instance.resumeBgmIfSuspended();
+                                            await StoryProgressService.instance.saveProgress(4);
+                                            if (context.mounted) {
+                                              Navigator.of(context).pushReplacement(
+                                                MaterialPageRoute(builder: (_) => const StoryPart3Screen()),
+                                              );
+                                            }
+                                          },
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: PixelButton(
+                                          text: 'PART 5 ▶',
+                                          color: const Color(0xFFF59E0B),
+                                          textColor: Colors.black,
+                                          fontSize: 8.5,
+                                          padding: const EdgeInsets.symmetric(vertical: 7),
+                                          onPressed: () async {
+                                            AudioManager.instance.resumeBgmIfSuspended();
+                                            await StoryProgressService.instance.saveProgress(5);
+                                            if (context.mounted) {
+                                              Navigator.of(context).pushReplacement(
+                                                MaterialPageRoute(
+                                                  builder: (_) => const HarborScreen(isFinalBossShowdown: true),
+                                                ),
                                               );
                                             }
                                           },

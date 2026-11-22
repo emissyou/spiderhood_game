@@ -4,6 +4,7 @@ import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 
 import 'package:spideyhood/game/actors/player/spidey.dart';
+import 'package:spideyhood/game/story/warehouse_platform.dart';
 
 /// Projectile shot from MinionWithGun's rifle.
 /// Uses the 'shoot effeck' asset as the bullet and emerges right from the gun barrel.
@@ -83,7 +84,11 @@ class GunBullet extends PositionComponent with CollisionCallbacks {
     if (parent != null) {
       final player = parent!.children.whereType<Spidey>().firstOrNull;
       if (player != null && !player.isDefeated) {
-        final playerBody = player.toRect();
+        final playerBody = Rect.fromCenter(
+          center: Offset(player.position.x, player.position.y - player.size.y * 0.5),
+          width: player.size.x + 24.0,
+          height: player.size.y + 24.0,
+        );
         final sweptRect = Rect.fromPoints(
           Offset(
             math.min(prevPosition.x, position.x) - size.x * 0.5,
@@ -99,6 +104,26 @@ class GunBullet extends PositionComponent with CollisionCallbacks {
           return;
         }
       }
+
+      // Check hit against platforms and floors - bullets cannot penetrate platforms
+      final platforms = parent!.children.whereType<WarehousePlatform>();
+      final sweptRect = Rect.fromPoints(
+        Offset(
+          math.min(prevPosition.x, position.x) - size.x * 0.5,
+          math.min(prevPosition.y, position.y) - size.y * 0.5,
+        ),
+        Offset(
+          math.max(prevPosition.x, position.x) + size.x * 0.5,
+          math.max(prevPosition.y, position.y) + size.y * 0.5,
+        ),
+      );
+      for (final plat in platforms) {
+        final platRect = Rect.fromLTWH(plat.position.x, plat.position.y, plat.size.x, plat.size.y);
+        if (sweptRect.overlaps(platRect)) {
+          _impactPlatform(plat);
+          return;
+        }
+      }
     }
 
     if (_distanceTraveled >= maxDistance || position.x < -100 || position.x > 2500) {
@@ -108,19 +133,31 @@ class GunBullet extends PositionComponent with CollisionCallbacks {
     }
   }
 
+  void _impactPlatform(WarehousePlatform platform) {
+    if (_hasHit) return;
+    _hasHit = true;
+    Future.microtask(() {
+      if (isMounted) removeFromParent();
+    });
+  }
+
   void _impactPlayer(Spidey player) {
     if (_hasHit) return;
     _hasHit = true;
-    final knockbackDir = direction >= 0 ? 1.0 : -1.0;
+    final knockbackDir = (_velocityUnit.x >= 0 ? 1.0 : -1.0);
     if (player.state == SpideyState.swinging) {
       player.releaseWeb();
     }
+    // Always reduce 1 heart life on bullet impact
+    if (player.health > 0) {
+      player.health = math.max(0, player.health - 1);
+    }
     player.takeDamage(10); // Deals 1 heart damage
-    // Moderate, punchy stagger knockback that doesn't fling the player too far
-    player.velocity.x = knockbackDir * 85.0;
-    player.velocity.y = -50.0;
+    player.velocity.x = knockbackDir * 280.0;
+    player.velocity.y = -190.0;
     player.isGrounded = false;
     player.currentPlatform = null;
+    player.state = SpideyState.jumping;
     Future.microtask(() {
       if (isMounted) removeFromParent();
     });
@@ -132,6 +169,8 @@ class GunBullet extends PositionComponent with CollisionCallbacks {
     if (_hasHit) return;
     if (other is Spidey && !other.isDefeated) {
       _impactPlayer(other);
+    } else if (other is WarehousePlatform) {
+      _impactPlatform(other);
     }
   }
 

@@ -54,8 +54,8 @@ class GameConfig {
   static const int thugMaxHealth = 30;
 
   // Testing & Developer cheats
-  // Godmode enabled for user testing: Spidey takes 0 damage, infinite web fluid, instant skill cooldown
-  static bool godMode = true;
+  // Godmode disabled by default: Spidey takes damage, uses web fluid, has cooldowns
+  static bool godMode = false;
 
   // Visuals & Comic FX
   static const double comicFxDuration = 0.65;

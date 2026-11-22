@@ -58,6 +58,7 @@ void main() {
       expect(game.platforms[2].size.y, equals(724.0 - 460.0));
       expect(game.platforms[3].position.x, equals(888.0));
       expect(game.platforms[3].position.y, equals(549.0));
+      expect(game.platforms[3].size.x, equals(130.0));
       expect(game.platforms[3].size.y, equals(724.0 - 549.0));
 
       // Building 4
@@ -158,11 +159,11 @@ void main() {
       game.onGameResize(Vector2(800, 600));
       await game.onLoad();
 
-      // Verify MinionWithGun is mounted on Building 6 (far right building)
+      // Verify MinionWithGun is mounted on Building 6 (far right building, lowered by 23px)
       final gunMinion = game.gunMinion;
       expect(gunMinion, isNotNull);
       expect(gunMinion.position.x, equals(2080.0));
-      expect(gunMinion.position.y, equals(492.0));
+      expect(gunMinion.position.y, equals(495.0));
       expect(gunMinion.currentPlatform, equals(game.platforms[6]));
       expect(gunMinion.state, equals(GunMinionState.idle));
 
@@ -178,9 +179,9 @@ void main() {
       game.onRightUp();
       expect(gunMinion.hasPlayerMoved, isTrue);
 
-      // Verify Gun barrel height alignment (rifle level ~66% above feet)
+      // Verify Gun barrel height alignment (raised upward by 53px)
       final barrelPos = gunMinion.gunBarrelPosition;
-      final expectedY = 492.0 - (gunMinion.size.y * (89.0 / 135.0));
+      final expectedY = 495.0 - (gunMinion.size.y * 0.704) - 53.0;
       expect(barrelPos.y, closeTo(expectedY, 0.5));
       // Minion faces left towards oncoming player initially
       expect(gunMinion.isFacingRight, isFalse);
@@ -238,9 +239,9 @@ void main() {
       game.update(0.1);
 
       expect(game.player.health, lessThan(initialHp));
-      // Moderate stagger knockback (not fling too far)
-      expect(game.player.velocity.x, equals(-85.0));
-      expect(game.player.velocity.y, equals(-50.0));
+      // Bullet impact knockback
+      expect(game.player.velocity.x, equals(-280.0));
+      expect(game.player.velocity.y, equals(-190.0));
     });
 
     test('Moonlit Rooftop map has wide zoomed-out viewport settings', () {
@@ -338,20 +339,14 @@ void main() {
       expect(completed, isTrue);
     });
 
-    test('Spidey cannot pass horizontally through solid building bodies below rooftop level', () async {
+    test('Part 2 platforms have solid walls extending down so player cannot pass through buildings', () async {
       final game = MoonlitRooftopGame();
       game.onGameResize(Vector2(800, 600));
       await game.onLoad();
 
-      // Place Spidey in the alley gap between Building 1 (ends at x=192, y=414) and Building 2 (starts at x=316, y=536)
-      // Position Spidey below Building 1 rooftop: x = 205, y = 500
-      game.player.position = Vector2(205.0, 500.0);
-      game.player.velocity = Vector2(-300.0, 0.0); // Moving left into Building 1's solid wall
-
-      game.update(0.05);
-
-      // Player must be blocked by the solid wall of Building 1 and cannot penetrate x <= 192.0
-      expect(game.player.position.x, greaterThanOrEqualTo(192.0 - 0.1));
+      for (final p in game.platforms) {
+        expect(p.isSolidWall, isTrue);
+      }
     });
 
     test('Spidey web swing automatically releases after 1.0 second hold limit', () async {

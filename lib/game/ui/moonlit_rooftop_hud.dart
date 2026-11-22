@@ -131,7 +131,37 @@ class _MoonlitRooftopHudState extends State<MoonlitRooftopHud> {
                         ),
                       if (game.player.shieldTimer > 0) ...[
                         const SizedBox(width: 6),
-                        const Icon(Icons.shield, color: Color(0xFFFACC15), size: 16),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF59E0B),
+                            borderRadius: BorderRadius.circular(4),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFFFACC15).withValues(alpha: 0.85),
+                                blurRadius: 8,
+                                spreadRadius: 1,
+                              ),
+                            ],
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.shield, color: Colors.white, size: 12),
+                              SizedBox(width: 3),
+                              Text(
+                                'SHIELD',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.w900,
+                                  fontFamily: 'monospace',
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ],
                       if (game.player.activeGodMode) ...[
                         const SizedBox(width: 6),

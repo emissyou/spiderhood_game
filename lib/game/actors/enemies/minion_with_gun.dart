@@ -8,6 +8,7 @@ import 'package:spideyhood/game/actors/player/spidey.dart';
 import 'package:spideyhood/game/components/damage_number.dart';
 import 'package:spideyhood/game/components/gun_bullet.dart';
 import 'package:spideyhood/game/services/audio_manager.dart';
+import 'package:spideyhood/game/story/underground_harbor_game.dart';
 import 'package:spideyhood/game/story/warehouse_platform.dart';
 
 enum GunMinionState { idle, patrol, aiming, shooting, hurt, defeated }
@@ -20,13 +21,26 @@ class MinionWithGun extends PositionComponent with CollisionCallbacks, HasGameRe
 
   bool isFacingRight = false;
   final double groundLevel;
+  final bool isFatalGround;
+  final double maxShootingRange;
+  final double standingOffsetY;
+  final bool shootAcrossArena;
   final VoidCallback? onDefeated;
 
   WarehousePlatform? currentPlatform;
   Vector2 velocity = Vector2.zero();
   bool isDefeated = false;
+  bool isFrozen = false;
+  bool isVisible = true;
   GunMinionState state = GunMinionState.idle;
   bool hasPlayerMoved = false;
+
+  final double minPatrolX;
+  final double maxPatrolX;
+  double patrolDirection = 1.0;
+  final double walkSpeed = 55.0;
+  final double retreatSpeed = 75.0;
+  double _walkAnimTimer = 0.0;
 
   final double _shootCooldown = 2.4;
   double _shootTimer = 0.0;
@@ -49,13 +63,21 @@ class MinionWithGun extends PositionComponent with CollisionCallbacks, HasGameRe
     ..strokeWidth = 1.0;
   static final Paint _hpFillPaint = Paint()..color = const Color(0xFFEF4444);
 
+  final bool hasShield;
+
   MinionWithGun({
     required Vector2 position,
     required this.groundLevel,
-    double minPatrolX = 2010.0,
-    double maxPatrolX = 2150.0,
+    this.minPatrolX = 2010.0,
+    this.maxPatrolX = 2150.0,
+    this.maxShootingRange = 580.0,
+    this.standingOffsetY = 0.0,
+    this.shootAcrossArena = false,
+    this.hasShield = true,
     this.onDefeated,
-  }) : super(
+    bool? isFatalGround,
+  }) : isFatalGround = isFatalGround ?? (groundLevel > 700.0),
+       super(
           position: position,
           size: Vector2(40, 56),
           anchor: Anchor.bottomCenter,
@@ -63,11 +85,11 @@ class MinionWithGun extends PositionComponent with CollisionCallbacks, HasGameRe
 
   /// Precise gun barrel tip coordinate from which bullets emerge
   Vector2 get gunBarrelPosition {
-    // In attack/1.png (101x135), the rifle barrel is at y=46 (89px / 66% above the feet)
-    final barrelY = position.y - (size.y * (89.0 / 135.0));
+    // Barrel is located at ~70.4% character height above the feet, raised upward by 53px
+    final barrelY = position.y - (size.y * 0.704) - 53.0;
     // Barrel extends forward horizontally in the direction the minion is facing
     final offsetDir = isFacingRight ? 1.0 : -1.0;
-    final barrelX = position.x + (offsetDir * (size.x * 0.5));
+    final barrelX = position.x + (offsetDir * (size.x * 0.65));
     return Vector2(barrelX, barrelY);
   }
 
@@ -113,27 +135,41 @@ class MinionWithGun extends PositionComponent with CollisionCallbacks, HasGameRe
 
     if (isDefeated) return;
 
+    if (isFrozen) {
+      velocity.setZero();
+      state = GunMinionState.idle;
+      return;
+    }
+
     // Platform grounding check & alley fall fatal elimination
     if (currentPlatform != null) {
       final platLeft = currentPlatform!.position.x;
       final platRight = platLeft + currentPlatform!.size.x;
       if (position.x < platLeft - 10.0 || position.x > platRight + 10.0) {
         currentPlatform = null;
+      } else {
+        position.y = currentPlatform!.getYAt(position.x) + standingOffsetY;
+        velocity.y = 0;
       }
     }
 
     if (currentPlatform == null) {
       velocity.y += 980.0 * dt;
       position.y += velocity.y * dt;
-      if (position.y >= groundLevel) {
-        position.y = groundLevel;
-        isDefeated = true;
-        health = 0;
-        onDefeated?.call();
-        Future.microtask(() {
-          if (isMounted) removeFromParent();
-        });
-        return;
+      final effectiveGround = groundLevel + standingOffsetY;
+      if (position.y >= effectiveGround) {
+        position.y = effectiveGround;
+        if (isFatalGround) {
+          isDefeated = true;
+          health = 0;
+          onDefeated?.call();
+          Future.microtask(() {
+            if (isMounted) removeFromParent();
+          });
+          return;
+        } else {
+          velocity.y = 0;
+        }
       }
     }
 
@@ -159,8 +195,12 @@ class MinionWithGun extends PositionComponent with CollisionCallbacks, HasGameRe
       return;
     }
 
-    // Face towards player wherever they are on the rooftops
-    isFacingRight = player.position.x > position.x;
+    final isMultiFloor = (game is UndergroundHarborGame) || (parent?.parent is UndergroundHarborGame);
+
+    // In single-rooftop sniper mode (Part 2), face towards player
+    if (!isMultiFloor) {
+      isFacingRight = player.position.x > position.x;
+    }
 
     // Detect initial player movement to awaken marksman
     if (!hasPlayerMoved) {
@@ -170,9 +210,99 @@ class MinionWithGun extends PositionComponent with CollisionCallbacks, HasGameRe
           player.state != SpideyState.idle;
       if (moved) {
         hasPlayerMoved = true;
-        // The moment player moves, start shooting right away!
+        // The moment player moves, start shooting cooldown
         _shootTimer = _shootCooldown;
       }
+    }
+
+    final dx = (player.position.x - position.x).abs();
+    final dy = (player.position.y - position.y).abs();
+
+    // Marksman combat engagement range: only shoot when player is within visual shooting range
+    // In multi-floor facility (Chapter 4), only engage when player is on the same floor level (dy <= 65)
+    final maxAllowedDy = isMultiFloor ? 65.0 : 320.0;
+
+    if (isMultiFloor) {
+      // Movement boundaries (within platform edges and patrol bounds)
+      final platLeft = currentPlatform != null
+          ? math.max(minPatrolX, currentPlatform!.position.x + 14.0)
+          : minPatrolX;
+      final platRight = currentPlatform != null
+          ? math.min(maxPatrolX, currentPlatform!.position.x + currentPlatform!.size.x - 14.0)
+          : maxPatrolX;
+
+      if (dy > maxAllowedDy || dx > maxShootingRange) {
+        // Player is on another floor or outside range: patrol back and forth
+        if (state != GunMinionState.aiming && state != GunMinionState.shooting) {
+          position.x += patrolDirection * walkSpeed * dt;
+          if (position.x >= platRight) {
+            position.x = platRight;
+            patrolDirection = -1.0;
+          } else if (position.x <= platLeft) {
+            position.x = platLeft;
+            patrolDirection = 1.0;
+          }
+          isFacingRight = patrolDirection > 0;
+          state = GunMinionState.patrol;
+          _walkAnimTimer += dt;
+        }
+        return;
+      }
+
+      // Keep distance: if player gets too close (< 200px), retreat away from player
+      if (state != GunMinionState.aiming && state != GunMinionState.shooting) {
+        if (dx < 200.0) {
+          final retreatDir = player.position.x > position.x ? -1.0 : 1.0;
+          final nextX = position.x + (retreatDir * retreatSpeed * dt);
+          if (nextX >= platLeft && nextX <= platRight) {
+            position.x = nextX;
+            isFacingRight = retreatDir > 0; // Faces forward in direction of walking
+            state = GunMinionState.patrol;
+            _walkAnimTimer += dt;
+          } else {
+            isFacingRight = player.position.x > position.x;
+            state = GunMinionState.idle;
+          }
+        } else if (dx > 380.0) {
+          final approachDir = player.position.x > position.x ? 1.0 : -1.0;
+          final nextX = position.x + (approachDir * walkSpeed * dt);
+          if (nextX >= platLeft && nextX <= platRight) {
+            position.x = nextX;
+            isFacingRight = approachDir > 0; // Faces forward in direction of walking
+            state = GunMinionState.patrol;
+            _walkAnimTimer += dt;
+          } else {
+            isFacingRight = player.position.x > position.x;
+            state = GunMinionState.idle;
+          }
+        } else {
+          // In sweet spot (200..380px): stand ground and face player ready to shoot
+          isFacingRight = player.position.x > position.x;
+          state = GunMinionState.idle;
+        }
+      }
+
+      // Shooting logic: always face player when aiming and shooting
+      _shootTimer += dt;
+      if (state == GunMinionState.idle && _shootTimer >= _shootCooldown) {
+        state = GunMinionState.aiming;
+        isFacingRight = player.position.x > position.x;
+        _aimTimer = 0.35;
+      } else if (state == GunMinionState.aiming) {
+        isFacingRight = player.position.x > position.x;
+        _aimTimer -= dt;
+        if (_aimTimer <= 0) {
+          _fireBulletAtPlayer(player);
+        }
+      }
+      return;
+    }
+
+    // Default single-rooftop behavior (Moonlit Rooftop / Part 2)
+    if (!shootAcrossArena && (dx > maxShootingRange || dy > maxAllowedDy)) {
+      state = GunMinionState.idle;
+      _aimTimer = 0.0;
+      return;
     }
 
     // Only shoot after player initiates movement
@@ -194,10 +324,10 @@ class MinionWithGun extends PositionComponent with CollisionCallbacks, HasGameRe
     state = GunMinionState.shooting;
     _shootTimer = 0.0;
 
-    // Aim at player's body center wherever player is moving
+    // Aim at player's body center (moved up by another 5px)
     final targetCenter = Vector2(
       player.position.x,
-      player.position.y - (player.size.y * 0.45),
+      player.position.y - (player.size.y * 0.45) - 35.0,
     );
 
     // Spawn projectile exactly at the gun barrel tip directed towards player
@@ -228,8 +358,8 @@ class MinionWithGun extends PositionComponent with CollisionCallbacks, HasGameRe
 
   /// Whether the marksman is currently shielded because normal guards are still active
   bool get isShielded {
-    if (parent == null) return false;
-    return parent!.children.whereType<ViperGuard>().any((g) => !g.isDefeated);
+    if (!hasShield || parent == null) return false;
+    return parent!.children.whereType<ViperGuard>().any((g) => !g.isDefeated && !g.isWalkingOut);
   }
 
   /// Takes combat damage from Spidey punch, kick, or web projectile
@@ -274,38 +404,37 @@ class MinionWithGun extends PositionComponent with CollisionCallbacks, HasGameRe
     }
   }
 
-  /// Hits from Spidey's WebAmmo projectile
+  /// Hits from Spidey's WebAmmo projectile: unable to move for 0.7s
   void hitByWeb(double dir) {
     takeDamage(35, dir);
-    _webSlowTimer = 1.4;
+    _webSlowTimer = 0.7;
   }
 
   @override
   void render(Canvas canvas) {
+    if (!isVisible) return;
     super.render(canvas);
 
     canvas.save();
 
-    // Flip horizontally around the minion's center line
-    canvas.translate(size.x * 0.5, 0.0);
+    // Flip horizontally when aiming left
     if (!isFacingRight) {
       canvas.scale(-1.0, 1.0);
     }
-    canvas.translate(-size.x * 0.5, 0.0);
 
     bool spriteDrawn = false;
 
     if (state == GunMinionState.defeated && _defeatedSprite != null) {
       _defeatedSprite!.render(
         canvas,
-        position: Vector2(-size.x * 0.2, size.y * 0.55),
+        position: Vector2(-size.x * 0.5, -size.y * 0.45),
         size: Vector2(size.x * 1.4, size.y * 0.45),
       );
       spriteDrawn = true;
     } else if (state == GunMinionState.hurt && _hurtSprite != null) {
       _hurtSprite!.render(
         canvas,
-        position: Vector2.zero(),
+        position: Vector2(-size.x * 0.5, -size.y),
         size: size,
       );
       spriteDrawn = true;
@@ -313,28 +442,36 @@ class MinionWithGun extends PositionComponent with CollisionCallbacks, HasGameRe
         _attackSprite != null) {
       _attackSprite!.render(
         canvas,
-        position: Vector2.zero(),
+        position: Vector2(-size.x * 0.5, -size.y),
+        size: size,
+      );
+      spriteDrawn = true;
+    } else if (state == GunMinionState.patrol && _walkSprites.isNotEmpty) {
+      final spriteIndex = (_walkAnimTimer / 0.16).floor() % _walkSprites.length;
+      _walkSprites[spriteIndex].render(
+        canvas,
+        position: Vector2(-size.x * 0.5, -size.y),
         size: size,
       );
       spriteDrawn = true;
     } else if (_idleSprite != null) {
       _idleSprite!.render(
         canvas,
-        position: Vector2.zero(),
+        position: Vector2(-size.x * 0.5, -size.y),
         size: size,
       );
       spriteDrawn = true;
     } else if (_walkSprites.isNotEmpty) {
       _walkSprites.first.render(
         canvas,
-        position: Vector2.zero(),
+        position: Vector2(-size.x * 0.5, -size.y),
         size: size,
       );
       spriteDrawn = true;
     } else if (_attackSprite != null) {
       _attackSprite!.render(
         canvas,
-        position: Vector2.zero(),
+        position: Vector2(-size.x * 0.5, -size.y),
         size: size,
       );
       spriteDrawn = true;
@@ -344,15 +481,15 @@ class MinionWithGun extends PositionComponent with CollisionCallbacks, HasGameRe
     if (!spriteDrawn) {
       final bodyPaint = Paint()..color = const Color(0xFF1E293B);
       final gunPaint = Paint()..color = const Color(0xFF94A3B8);
-      canvas.drawRect(Rect.fromLTWH(size.x * 0.1, 0, size.x * 0.8, size.y), bodyPaint);
-      canvas.drawRect(Rect.fromLTWH(size.x * 0.5, size.y * 0.35, size.x * 0.5, 8), gunPaint);
+      canvas.drawRect(Rect.fromLTWH(-size.x * 0.4, -size.y, size.x * 0.8, size.y), bodyPaint);
+      canvas.drawRect(Rect.fromLTWH(0, -size.y * 0.75, size.x * 0.7, 8), gunPaint);
     }
 
     // Entangled web visual if slowed
     if (_webSlowTimer > 0 && _webOverlaySprite != null) {
       _webOverlaySprite!.render(
         canvas,
-        position: Vector2(5, size.y * 0.3),
+        position: Vector2(-15, -size.y * 0.7),
         size: Vector2(30, 24),
       );
     }
@@ -361,27 +498,83 @@ class MinionWithGun extends PositionComponent with CollisionCallbacks, HasGameRe
 
     // Protective Cyber Shield bubble when marksman is shielded by active guards
     if (!isDefeated && isShielded) {
-      final shieldPaint = Paint()
-        ..color = const Color(0xFF00F0FF).withValues(alpha: 0.22)
-        ..style = PaintingStyle.fill;
+      final shieldCenter = Offset(0.0, -size.y * 0.5);
+      final shieldRect = Rect.fromCenter(
+        center: shieldCenter,
+        width: size.x * 1.40,
+        height: size.y * 1.18,
+      );
+
+      // 1. Radiant Glowing Halo
+      final glowPaint = Paint()
+        ..color = const Color(0xFF00F0FF).withValues(alpha: 0.40)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8.0);
+      canvas.drawOval(shieldRect.inflate(3.5), glowPaint);
+
+      // 2. Cyan Forcefield Fill
+      final fillPaint = Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFFBAE6FD).withValues(alpha: 0.35),
+            const Color(0xFF00F0FF).withValues(alpha: 0.22),
+            const Color(0xFF0284C7).withValues(alpha: 0.45),
+          ],
+          stops: const [0.0, 0.7, 1.0],
+        ).createShader(shieldRect);
+      canvas.drawOval(shieldRect, fillPaint);
+
+      // 3. Cyber Shield Grid Details
+      final latticePaint = Paint()
+        ..color = const Color(0xFFBAE6FD).withValues(alpha: 0.45)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0;
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: shieldCenter,
+          width: shieldRect.width * 0.70,
+          height: shieldRect.height * 0.70,
+        ),
+        latticePaint,
+      );
+      canvas.drawLine(
+        Offset(shieldCenter.dx - shieldRect.width * 0.46, shieldCenter.dy),
+        Offset(shieldCenter.dx + shieldRect.width * 0.46, shieldCenter.dy),
+        latticePaint,
+      );
+
+      // 4. Dual Cyan Energy Borders
       final borderPaint = Paint()
-        ..color = const Color(0xFF38BDF8).withValues(alpha: 0.85)
+        ..color = const Color(0xFF38BDF8).withValues(alpha: 0.95)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.0;
-      final shieldRect = Rect.fromCenter(
-        center: Offset(size.x * 0.5, size.y * 0.5),
-        width: size.x * 1.35,
-        height: size.y * 1.15,
-      );
-      canvas.drawOval(shieldRect, shieldPaint);
       canvas.drawOval(shieldRect, borderPaint);
+
+      final innerRimPaint = Paint()
+        ..color = Colors.white.withValues(alpha: 0.8)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0;
+      canvas.drawOval(shieldRect.deflate(2.0), innerRimPaint);
+
+      // 5. Specular Glint Arc
+      final glintPaint = Paint()
+        ..color = Colors.white.withValues(alpha: 0.9)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0
+        ..strokeCap = StrokeCap.round;
+      canvas.drawArc(
+        shieldRect.deflate(3.0),
+        math.pi * 1.15,
+        math.pi * 0.40,
+        false,
+        glintPaint,
+      );
 
       // "SHIELDED" tag indicator above head
       const shieldTagW = 46.0;
       const shieldTagH = 10.0;
-      const tagY = -20.0;
+      final tagY = -size.y - 20.0;
       final tagRect = Rect.fromCenter(
-        center: Offset(size.x * 0.5, tagY),
+        center: Offset(0.0, tagY),
         width: shieldTagW,
         height: shieldTagH,
       );
@@ -406,18 +599,18 @@ class MinionWithGun extends PositionComponent with CollisionCallbacks, HasGameRe
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, Offset((size.x * 0.5) - (tp.width / 2), tagY - (tp.height / 2)));
+      tp.paint(canvas, Offset(-(tp.width / 2), tagY - (tp.height / 2)));
     }
 
     // Red Health Bar above head
     if (!isDefeated) {
       const barW = 28.0;
       const barH = 4.0;
-      const barY = -8.0;
+      final barY = -size.y - 8.0;
       final hpRatio = (health / maxHp).clamp(0.0, 1.0);
 
       final bgRect = Rect.fromCenter(
-        center: Offset(size.x * 0.5, barY),
+        center: Offset(0.0, barY),
         width: barW,
         height: barH,
       );
@@ -427,7 +620,7 @@ class MinionWithGun extends PositionComponent with CollisionCallbacks, HasGameRe
       final fillW = (barW - 2) * hpRatio;
       if (fillW > 0) {
         final fillRect = Rect.fromLTWH(
-          (size.x * 0.5) - (barW / 2) + 1,
+          -(barW / 2) + 1,
           barY - (barH / 2) + 1,
           fillW,
           barH - 2,

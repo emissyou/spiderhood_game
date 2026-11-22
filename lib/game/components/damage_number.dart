@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 /// Small floating damage number (e.g. "18", "32", or custom label like "SHIELDED").
 class DamageNumber extends PositionComponent {
-  final int amount;
+  final num amount;
   final String? label;
   final Color color;
   final double maxDuration;
@@ -40,7 +40,7 @@ class DamageNumber extends PositionComponent {
     super.render(canvas);
     final opacity = (1.0 - (_elapsed / maxDuration)).clamp(0.0, 1.0);
 
-    final text = label ?? '$amount';
+    final text = label ?? (amount is int || amount == amount.roundToDouble() ? '${amount.toInt()}' : '$amount');
     final textSpan = TextSpan(
       text: text,
       style: TextStyle(

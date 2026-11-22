@@ -1,0 +1,116 @@
+import 'dart:math' as math;
+import 'package:flame/components.dart';
+import 'package:flutter/material.dart';
+
+/// Floating animated guide positioned above a ladder.
+/// Appears when all enemies on that floor are defeated to guide the player down.
+class FloatingLadderGuide extends PositionComponent {
+  String label;
+  bool isGuideActive;
+
+  double _timer = 0.0;
+
+  static final Paint _glowPaint = Paint()
+    ..color = const Color(0xFFFACC15).withValues(alpha: 0.45)
+    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10.0);
+
+  static final Paint _arrowPaint = Paint()
+    ..color = const Color(0xFFFACC15)
+    ..style = PaintingStyle.fill;
+
+  static final Paint _arrowBorder = Paint()
+    ..color = const Color(0xFF0F172A)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2.0;
+
+  static final Paint _badgeBg = Paint()..color = const Color(0xFF0F172A).withValues(alpha: 0.90);
+  static final Paint _badgeBorder = Paint()
+    ..color = const Color(0xFFFACC15)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.5;
+
+  FloatingLadderGuide({
+    required Vector2 position,
+    this.label = 'USE LADDER ⬇',
+    this.isGuideActive = false,
+  }) : super(
+          position: position,
+          size: Vector2(120, 50),
+          anchor: Anchor.bottomCenter,
+          priority: 50,
+        );
+
+  void show([String? newLabel]) {
+    if (newLabel != null) label = newLabel;
+    isGuideActive = true;
+  }
+
+  void hide() {
+    isGuideActive = false;
+  }
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    if (!isGuideActive) return;
+    _timer += dt;
+  }
+
+  @override
+  void render(Canvas canvas) {
+    if (!isGuideActive) return;
+
+    final bob = math.sin(_timer * 4.5) * 6.0;
+
+    canvas.save();
+    canvas.translate(0, bob);
+
+    // 1. Text Badge
+    final textSpan = TextSpan(
+      text: label,
+      style: const TextStyle(
+        color: Color(0xFFFACC15),
+        fontSize: 10,
+        fontWeight: FontWeight.w900,
+        letterSpacing: 0.6,
+      ),
+    );
+    final textPainter = TextPainter(
+      text: textSpan,
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+    final badgeW = textPainter.width + 16.0;
+    final badgeH = textPainter.height + 8.0;
+    final badgeRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: const Offset(0, -22), width: badgeW, height: badgeH),
+      const Radius.circular(4),
+    );
+
+    canvas.drawRRect(badgeRect.inflate(3.0), _glowPaint);
+    canvas.drawRRect(badgeRect, _badgeBg);
+    canvas.drawRRect(badgeRect, _badgeBorder);
+
+    textPainter.paint(
+      canvas,
+      Offset(-textPainter.width * 0.5, -22 - textPainter.height * 0.5),
+    );
+
+    // 2. Animated Downward Neon Arrow
+    final arrowPath = Path();
+    arrowPath.moveTo(0, 4); // tip pointing down
+    arrowPath.lineTo(-10, -10);
+    arrowPath.lineTo(-4, -10);
+    arrowPath.lineTo(-4, -18);
+    arrowPath.lineTo(4, -18);
+    arrowPath.lineTo(4, -10);
+    arrowPath.lineTo(10, -10);
+    arrowPath.close();
+
+    canvas.drawPath(arrowPath, _glowPaint);
+    canvas.drawPath(arrowPath, _arrowPaint);
+    canvas.drawPath(arrowPath, _arrowBorder);
+
+    canvas.restore();
+  }
+}

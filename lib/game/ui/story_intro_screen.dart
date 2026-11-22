@@ -10,6 +10,8 @@ import 'package:spideyhood/game/ui/mode_select_screen.dart';
 import 'package:spideyhood/game/ui/moonlit_loading_screen.dart';
 import 'package:spideyhood/game/ui/pixel_widgets.dart';
 import 'package:spideyhood/game/ui/story_quest_hud.dart';
+import 'package:spideyhood/game/ui/underground_harbor_screen.dart';
+import 'package:spideyhood/game/ui/underground_loading_screen.dart';
 
 /// Reusable Cinematic Comic Slides Viewer for Story Mode scenarios.
 /// Provides:
@@ -543,11 +545,17 @@ class StoryPart2Screen extends StatelessWidget {
   static const List<String> part2Images = [
     'assets/images/story/part_2/1.png',
     'assets/images/story/part_2/2.png',
+    'assets/images/story/part_2/3.png',
+    'assets/images/story/part_2/4.png',
+    'assets/images/story/part_2/5.png',
   ];
 
   static const List<String> part2Captions = [
     'SCENE 1: THE ROOFTOP NETWORK IS SECURED. AN ENCRYPTED COMMS RELAY REVEALS THE SYNDICATE CARGO DOCK COORDINATES.',
     'SCENE 2: THE VIPER CARTEL IS SMUGGLING HIGH-TECH MUNITIONS AT THE MANHATTAN HARBOR! HEAD TO THE WATERFRONT!',
+    'SCENE 3: SPIDER-MAN ARRIVES AT THE SHADOWY DOCKS AS HEAVY CARGO CRANES LOOM OVERHEAD.',
+    'SCENE 4: ARMORED GUARDS AND MARKSMEN SECURE THE PERIMETER AROUND THE WATERFRONT CONTAINERS.',
+    'SCENE 5: INFILTRATE THE HARBOR COMPLEX AND UNCOVER VIPER WARLORD\'S DEEP FACILITY SECRETS!',
   ];
 
   @override
@@ -567,6 +575,168 @@ class StoryPart2Screen extends StatelessWidget {
               },
               transitionDuration: const Duration(milliseconds: 500),
             ),
+          );
+        }
+      },
+      onBackToMenu: () {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const ModeSelectScreen()),
+        );
+      },
+    );
+  }
+}
+
+/// Cinematic Story Part 3 screen opening for Part 4 (Underground Harbor Infiltration).
+class StoryPart3Screen extends StatelessWidget {
+  final VoidCallback? onCompleted;
+  const StoryPart3Screen({super.key, this.onCompleted});
+
+  static const List<String> part3Images = [
+    'assets/images/story/part_3/1.png',
+    'assets/images/story/part_3/2.png',
+  ];
+
+  static const List<String> part3Captions = [
+    'SCENE 1: FOLLOWING THE HARBOR LEADS, SPIDER-MAN DISCOVERS A SECRET ELEVATOR SHAFT LEADING TO THE UNDERGROUND SYNDICATE FACILITY.',
+    'SCENE 2: THE SUBTERRANEAN DOCK IS PACKED WITH HEAVILY ARMED SENTRIES AND HIGH-TECH MUNITIONS. TIME TO SECURE THE FACILITY!',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return StoryViewerScreen(
+      modeBadgeText: 'STORY MODE: CHAPTER 3 • UNDERGROUND INFILTRATION',
+      images: part3Images,
+      captions: part3Captions,
+      onComplete: () {
+        if (onCompleted != null) {
+          onCompleted!();
+        } else {
+          Navigator.of(context).pushReplacement(
+            PageRouteBuilder(
+              pageBuilder: (context, anim1, anim2) => const UndergroundLoadingScreen(),
+              transitionsBuilder: (context, anim1, anim2, child) {
+                return FadeTransition(opacity: anim1, child: child);
+              },
+              transitionDuration: const Duration(milliseconds: 500),
+            ),
+          );
+        }
+      },
+      onBackToMenu: () {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const ModeSelectScreen()),
+        );
+      },
+    );
+  }
+}
+
+/// Cinematic Story Part 4: Reaching Floor 1 and Discovering the Missile Weapon.
+class StoryPart4Screen extends StatelessWidget {
+  final VoidCallback? onCompleted;
+  const StoryPart4Screen({super.key, this.onCompleted});
+
+  static const List<String> part4Images = [
+    'assets/images/story/part_4/1.png',
+    'assets/images/story/part_4/2.png',
+  ];
+
+  static const List<String> part4Captions = [
+    'SCENE 1: SPIDER-MAN REACHES THE DEEP FACILITY VAULT AND SPOTS THE MASSIVE SYNDICATE MISSILE WEAPON CHARGING ITS PAYLOAD.',
+    'SCENE 2: VIPER WARLORD GUARDS THE LAUNCH PLATFORM! SHUT DOWN THE MISSILE WEAPON BEFORE IT CAN FIRE!',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return StoryViewerScreen(
+      modeBadgeText: 'STORY MODE: CHAPTER 4 • WEAPON PROTOCOL',
+      images: part4Images,
+      captions: part4Captions,
+      onComplete: () {
+        if (onCompleted != null) {
+          onCompleted!();
+        } else {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const UndergroundHarborScreen()),
+          );
+        }
+      },
+      onBackToMenu: () {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const ModeSelectScreen()),
+        );
+      },
+    );
+  }
+}
+
+/// Cinematic Story Part 5: Weapon Destroyed & Viper Warlord Enraged Final Confrontation.
+class StoryPart5Screen extends StatelessWidget {
+  final VoidCallback? onCompleted;
+  const StoryPart5Screen({super.key, this.onCompleted});
+
+  static const List<String> part5Images = [
+    'assets/images/story/part_5/1.png',
+    'assets/images/story/part_5/2.png',
+  ];
+
+  static const List<String> part5Captions = [
+    'SCENE 1: THE MISSILE LAUNCH SYSTEM OVERHEATS AND DETONATES! THE WEAPON THREAT HAS BEEN NEUTRALIZED.',
+    'SCENE 2: ENRAGED BY THE LOSS OF HIS PAYLOAD, VIPER WARLORD STEPS FORWARD FOR THE FINAL SHOWDOWN!',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return StoryViewerScreen(
+      modeBadgeText: 'STORY MODE: CHAPTER 4 • FINAL CONFRONTATION',
+      images: part5Images,
+      captions: part5Captions,
+      onComplete: () {
+        if (onCompleted != null) {
+          onCompleted!();
+        } else {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const UndergroundHarborScreen()),
+          );
+        }
+      },
+      onBackToMenu: () {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const ModeSelectScreen()),
+        );
+      },
+    );
+  }
+}
+
+/// Cinematic Story Part 6: Viper Warlord Fleeing to the Surface Harbor.
+class StoryPart6Screen extends StatelessWidget {
+  final VoidCallback? onCompleted;
+  const StoryPart6Screen({super.key, this.onCompleted});
+
+  static const List<String> part6Images = [
+    'assets/images/story/part_6/1.png',
+    'assets/images/story/part_6/2.png',
+  ];
+
+  static const List<String> part6Captions = [
+    'SCENE 1: CRITICALLY WOUNDED, VIPER WARLORD FLEES TOWARD THE EMERGENCY SURFACE LIFT TO ESCAPE THE FACILITY!',
+    'SCENE 2: HIS TWO ENFORCERS REMAIN TO DELAY SPIDER-MAN! DEFEAT THEM AND FOLLOW THE BOSS TO THE SURFACE!',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return StoryViewerScreen(
+      modeBadgeText: 'STORY MODE: CHAPTER 4 • SURFACE PURSUIT',
+      images: part6Images,
+      captions: part6Captions,
+      onComplete: () {
+        if (onCompleted != null) {
+          onCompleted!();
+        } else {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const UndergroundHarborScreen()),
           );
         }
       },
