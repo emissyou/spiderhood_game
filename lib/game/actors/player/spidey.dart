@@ -386,6 +386,21 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
     if (state == SpideyState.swinging) {
       releaseWeb(withBoost: true);
     }
+    // If target is too low, raise it slightly so Spidey can swing
+    final effectiveAnchor = targetAnchor.y >= position.y - 40
+        ? Vector2(targetAnchor.x, position.y - 120)
+        : targetAnchor;
+
+    final diff = effectiveAnchor - (position - Vector2(0, size.y / 2));
+    final dist = diff.length;
+    final maxDist = maxWebDistanceOverride ?? GameConfig.maxWebDistance;
+
+    // If target is too far, web cannot reach — cut / cancel instead of teleporting
+    if (dist > maxDist) {
+      AudioManager.instance.playButtonClick();
+      return;
+    }
+
     if (swingCooldownMax > 0) {
       swingCooldown = swingCooldownMax;
     }
@@ -395,17 +410,9 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
       webFluid = effectiveMaxWebFluid.toDouble();
     }
     currentPlatform = null;
-    // If target is too low, raise it slightly so Spidey can swing
-    final effectiveAnchor = targetAnchor.y >= position.y - 40
-        ? Vector2(targetAnchor.x, position.y - 120)
-        : targetAnchor;
-
-    final diff = effectiveAnchor - (position - Vector2(0, size.y / 2));
-    final dist = diff.length;
 
     webAnchor = effectiveAnchor;
-    final maxDist = maxWebDistanceOverride ?? GameConfig.maxWebDistance;
-    webLength = math.min(dist, maxDist);
+    webLength = dist;
 
     // Calculate initial swing angle (0 = directly below anchor)
     final offset = (position - Vector2(0, size.y / 2)) - effectiveAnchor;
@@ -842,6 +849,12 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
   void _updateWebPhysics(double dt) {
     _currentSwingDuration += dt;
     if (maxSwingDuration != null && _currentSwingDuration >= maxSwingDuration!) {
+      releaseWeb();
+      return;
+    }
+
+    final maxDist = maxWebDistanceOverride ?? GameConfig.maxWebDistance;
+    if (webLength > maxDist * 1.25) {
       releaseWeb();
       return;
     }

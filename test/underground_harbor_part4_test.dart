@@ -588,10 +588,10 @@ void main() {
       expect(game.missileWeapon.position.y, equals(722.0));
 
       // Verify ladder guides point exactly at horizontal center and top of ladders
-      expect(game.ladder1Guide.position.x, equals(581.0));
-      expect(game.ladder1Guide.position.y, equals(UndergroundHarborGame.floor2LeftY - 6.0));
-      expect(game.ladder2Guide.position.x, equals(1602.0));
-      expect(game.ladder2Guide.position.y, equals(UndergroundHarborGame.floor3CatwalkY - 6.0));
+      expect(game.ladder1Guide.position.x, equals(580.0));
+      expect(game.ladder1Guide.position.y, equals(UndergroundHarborGame.floor2LeftY));
+      expect(game.ladder2Guide.position.x, equals(1603.0));
+      expect(game.ladder2Guide.position.y, equals(UndergroundHarborGame.floor3CatwalkY));
       expect(game.doorExitGuide.position.x, equals(2120.0));
 
       // Verify Guard jumps when player is on an upper tier / catwalk
@@ -733,6 +733,45 @@ void main() {
 
       // Verify Big Minion is significantly tougher than Viper Boss
       expect(BigMinion.maxHp, greaterThan(ViperBoss.maxHp));
+    });
+
+    test('Big Minion has fast attack speed and firm ground alignment', () async {
+      final bigMinion = BigMinion(
+        position: Vector2(500.0, 687.0),
+        groundLevel: 652.0,
+        standingOffsetY: 35.0,
+      );
+      await bigMinion.onLoad();
+
+      // Big Minion stands at effective floor (groundLevel + standingOffsetY = 687.0)
+      bigMinion.update(0.016);
+      expect(bigMinion.position.y, equals(687.0));
+
+      // Fast chase speed
+      expect(bigMinion.chaseSpeed, greaterThanOrEqualTo(80.0));
+
+      // 3x health tougher than boss
+      expect(BigMinion.maxHp, equals(2850));
+    });
+
+    test('Swinging when tapping far away cuts without teleporting', () async {
+      final game = UndergroundHarborGame();
+      game.onGameResize(Vector2(800, 600));
+      await game.onLoad();
+
+      final initialPos = game.player.position.clone();
+
+      // Tap very far away (X = 1800, Y = 100 while Spidey is at X = 242, Y = 276)
+      // Distance is ~1560px, far exceeding max reach (260px)
+      game.shootWebAtPointer(Vector2(1800.0, 100.0));
+
+      // Web does NOT latch onto distant anchor
+      expect(game.player.webAnchor, isNull);
+      expect(game.player.state, isNot(equals(SpideyState.swinging)));
+
+      // Spidey did NOT teleport!
+      expect(game.player.position.x, equals(initialPos.x));
+      expect(game.player.position.y, equals(initialPos.y));
     });
   });
 }

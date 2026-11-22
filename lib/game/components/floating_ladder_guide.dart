@@ -60,7 +60,7 @@ class FloatingLadderGuide extends PositionComponent {
   void render(Canvas canvas) {
     if (!isGuideActive) return;
 
-    final bob = math.sin(_timer * 4.5) * 6.0;
+    final bob = math.sin(_timer * 4.5) * 4.0 - 4.0;
 
     canvas.save();
     canvas.translate(0, bob);
@@ -83,7 +83,7 @@ class FloatingLadderGuide extends PositionComponent {
     final badgeW = textPainter.width + 16.0;
     final badgeH = textPainter.height + 8.0;
     final badgeRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: const Offset(0, -22), width: badgeW, height: badgeH),
+      Rect.fromCenter(center: const Offset(0, -34), width: badgeW, height: badgeH),
       const Radius.circular(4),
     );
 
@@ -93,18 +93,18 @@ class FloatingLadderGuide extends PositionComponent {
 
     textPainter.paint(
       canvas,
-      Offset(-textPainter.width * 0.5, -22 - textPainter.height * 0.5),
+      Offset(-textPainter.width * 0.5, -34 - textPainter.height * 0.5),
     );
 
-    // 2. Animated Downward Neon Arrow
+    // 2. Animated Downward Neon Arrow pointing directly into the ladder opening
     final arrowPath = Path();
-    arrowPath.moveTo(0, 4); // tip pointing down
-    arrowPath.lineTo(-10, -10);
-    arrowPath.lineTo(-4, -10);
-    arrowPath.lineTo(-4, -18);
-    arrowPath.lineTo(4, -18);
-    arrowPath.lineTo(4, -10);
-    arrowPath.lineTo(10, -10);
+    arrowPath.moveTo(0, 0); // tip pointing EXACTLY at ladder target
+    arrowPath.lineTo(-9, -12);
+    arrowPath.lineTo(-4, -12);
+    arrowPath.lineTo(-4, -20);
+    arrowPath.lineTo(4, -20);
+    arrowPath.lineTo(4, -12);
+    arrowPath.lineTo(9, -12);
     arrowPath.close();
 
     canvas.drawPath(arrowPath, _glowPaint);

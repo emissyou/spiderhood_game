@@ -394,19 +394,19 @@ class UndergroundHarborGame extends FlameGame
   void _setupLadders() {
     ladders.clear();
 
-    // Ladder 1: Floor 2 left down to Floor 1 ground
+    // Ladder 1: Floor 2 left down to Floor 1 ground (X: 568..592)
     ladder1 = Ladder(
       position: Vector2(568, floor2LeftY),
-      size: Vector2(26, floor1Y - floor2LeftY),
+      size: Vector2(24, floor1Y - floor2LeftY),
       topFloorY: floor2LeftY,
       bottomFloorY: floor1Y,
     );
     ladders.add(ladder1);
     world.add(ladder1);
 
-    // Ladder 2: Floor 3 catwalk down to Floor 2 right platform
+    // Ladder 2: Floor 3 catwalk down to Floor 2 right platform (X: 1591..1615)
     ladder2 = Ladder(
-      position: Vector2(1590, floor3CatwalkY),
+      position: Vector2(1591, floor3CatwalkY),
       size: Vector2(24, floor2RightY - floor3CatwalkY),
       topFloorY: floor3CatwalkY,
       bottomFloorY: floor2RightY,
@@ -425,17 +425,17 @@ class UndergroundHarborGame extends FlameGame
     world.add(ladder3);
 
     // Floating Guides for Ladders (guides player down once floor enemies are defeated)
-    // Points exactly at the ladder center and top rungs:
-    // Ladder 2 center X = 1590 + 12 = 1602.0
+    // Points EXACTLY at the ladder center and top rung entrance:
+    // Ladder 2 center X = 1591 + 12 = 1603.0, top rung Y = floor3CatwalkY
     ladder2Guide = FloatingLadderGuide(
-      position: Vector2(1602.0, floor3CatwalkY - 6.0),
+      position: Vector2(1603.0, floor3CatwalkY),
       label: 'FLOOR 2 LADDER ⬇',
     );
     world.add(ladder2Guide);
 
-    // Ladder 1 center X = 568 + 13 = 581.0
+    // Ladder 1 center X = 568 + 12 = 580.0, top rung Y = floor2LeftY
     ladder1Guide = FloatingLadderGuide(
-      position: Vector2(581.0, floor2LeftY - 6.0),
+      position: Vector2(580.0, floor2LeftY),
       label: 'FLOOR 1 LADDER ⬇',
     );
     world.add(ladder1Guide);
@@ -891,6 +891,14 @@ class UndergroundHarborGame extends FlameGame
       if (lowestFloorReached > 2) lowestFloorReached = 2;
     }
 
+    // Ensure ladder guides point at the exact ladder location once floor enemies are cleared
+    if (areFloor3EnemiesDefeated && lowestFloorReached == 3 && !ladder2Guide.isGuideActive) {
+      ladder2Guide.show('FLOOR 2 LADDER ⬇');
+    }
+    if (areFloor2EnemiesDefeated && lowestFloorReached == 2 && !ladder1Guide.isGuideActive) {
+      ladder1Guide.show('FLOOR 1 LADDER ⬇');
+    }
+
     if (missionNoticeTimer > 0) {
       missionNoticeTimer -= dt;
       if (missionNoticeTimer <= 0) {
@@ -936,6 +944,14 @@ class UndergroundHarborGame extends FlameGame
       lowestFloorReached = 1;
     } else if (player.position.y > 380.0) {
       if (lowestFloorReached > 2) lowestFloorReached = 2;
+    }
+
+    // Ensure ladder guides point at the exact ladder location once floor enemies are cleared
+    if (areFloor3EnemiesDefeated && lowestFloorReached == 3 && !ladder2Guide.isGuideActive) {
+      ladder2Guide.show('FLOOR 2 LADDER ⬇');
+    }
+    if (areFloor2EnemiesDefeated && lowestFloorReached == 2 && !ladder1Guide.isGuideActive) {
+      ladder1Guide.show('FLOOR 1 LADDER ⬇');
     }
 
     _handlePlayerPlatformCollisions(dt);
@@ -1159,6 +1175,19 @@ class UndergroundHarborGame extends FlameGame
     final enemyY = enemy.position.y as double;
     final velY = enemy.velocity.y as double;
 
+    // Floor 1 (bottom ground): firmly ground to Floor 1 platform so enemies never hover/float
+    if (enemyY > 540.0) {
+      final floor1Plat = platforms.first;
+      final surfaceY = floor1Plat.getYAt(enemyX) + standingOffsetY;
+      enemy.currentPlatform = floor1Plat;
+      enemy.position.y = surfaceY;
+      enemy.velocity.y = 0.0;
+      try {
+        enemy.isGrounded = true;
+      } catch (_) {}
+      return;
+    }
+
     // 1. Detect platform surface at enemy's current horizontal position
     WarehousePlatform? matchedPlat;
     double minSurfaceDiff = double.infinity;
@@ -1169,7 +1198,7 @@ class UndergroundHarborGame extends FlameGame
       if (enemyX >= platLeft - 8.0 && enemyX <= platRight + 8.0) {
         final surfaceY = plat.getYAt(enemyX) + standingOffsetY;
         final diff = (enemyY - surfaceY).abs();
-        if (diff < 28.0 || (velY >= 0 && enemyY >= surfaceY - 16.0 && enemyY <= surfaceY + 30.0)) {
+        if (diff < 40.0 || (velY >= 0 && enemyY >= surfaceY - 20.0 && enemyY <= surfaceY + 45.0)) {
           if (diff < minSurfaceDiff) {
             minSurfaceDiff = diff;
             matchedPlat = plat;
@@ -1203,7 +1232,7 @@ class UndergroundHarborGame extends FlameGame
         }
       }
 
-      if (platformBelow != null && velY >= 0 && minDropDist <= 24.0) {
+      if (platformBelow != null && velY >= 0 && minDropDist <= 60.0) {
         enemy.currentPlatform = platformBelow;
         enemy.position.y = platformBelow.getYAt(enemyX) + standingOffsetY;
         enemy.velocity.y = 0.0;
@@ -1392,6 +1421,9 @@ class UndergroundHarborGame extends FlameGame
     final effectiveTarget = worldPos.clone();
     List<WebAnchorPoint> candidateAnchors = anchors;
 
+    final maxReach = player.maxWebDistanceOverride ?? 260.0;
+    final playerCenter = player.position - Vector2(0, player.size.y / 2);
+
     if (lowestFloorReached == 1) {
       // Floor 1 (bottom floor): only Floor 1 anchors (Y >= 450.0)
       candidateAnchors = anchors.where((a) => a.position.y >= 450.0).toList();
@@ -1409,10 +1441,13 @@ class UndergroundHarborGame extends FlameGame
       player.maxWebDistanceOverride = 260.0;
     }
 
-    WebAnchorPoint? bestAnchor;
-    double bestDist = 450.0;
+    // Filter to anchors reachable from Spidey's current position to completely prevent teleportation
+    final reachableAnchors = candidateAnchors.where((a) => (a.position - playerCenter).length <= maxReach).toList();
 
-    for (final a in candidateAnchors) {
+    WebAnchorPoint? bestAnchor;
+    double bestDist = 200.0;
+
+    for (final a in reachableAnchors) {
       final d = (a.position - effectiveTarget).length;
       if (d < bestDist) {
         bestDist = d;
@@ -1422,8 +1457,11 @@ class UndergroundHarborGame extends FlameGame
 
     if (bestAnchor != null) {
       player.shootWeb(bestAnchor.position.clone());
-    } else {
+    } else if ((effectiveTarget - playerCenter).length <= maxReach) {
       player.shootWeb(effectiveTarget);
+    } else {
+      // Out of reach: cut web instead of teleporting
+      AudioManager.instance.playButtonClick();
     }
   }
 

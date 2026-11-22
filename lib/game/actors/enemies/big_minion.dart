@@ -36,8 +36,8 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
   int get maxHealth => maxHp;
 
   double patrolDirection = -1.0;
-  final double patrolSpeed = 55.0;
-  final double chaseSpeed = 75.0;
+  final double patrolSpeed = 60.0;
+  final double chaseSpeed = 85.0;
   final double patrolRange;
   final double originX;
   final double groundLevel;
@@ -54,8 +54,8 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
   double _hitCooldownTimer = 0.0;
   double _hurtTimer = 0.0;
   double _attackTimer = 0.0;
-  double _attackCooldown = 1.6;
-  double _skillCooldown = 3.5;
+  double _attackCooldown = 0.8;
+  double _skillCooldown = 1.8;
   double _webSlowTimer = 0.0;
   double _animTimer = 0.0;
   int _animIndex = 0;
@@ -252,17 +252,17 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
       }
     }
 
-    // Update attack durations
+    // Update attack durations (Faster attacks for relentless pressure)
     if (state == BigMinionState.punching) {
       _attackTimer += dt;
       velocity.x = 0;
-      if (_attackTimer >= 0.45) {
+      if (_attackTimer >= 0.26) {
         state = BigMinionState.walking;
       }
     } else if (state == BigMinionState.skill) {
       _attackTimer += dt;
       velocity.x = 0;
-      if (_attackTimer >= 0.65) {
+      if (_attackTimer >= 0.38) {
         state = BigMinionState.walking;
       }
     }
@@ -302,11 +302,11 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
         }
         break;
       case BigMinionState.punching:
-        final progress = (_attackTimer / 0.45).clamp(0.0, 0.99);
+        final progress = (_attackTimer / 0.26).clamp(0.0, 0.99);
         _animIndex = (progress * _punchSprites.length).floor();
         break;
       case BigMinionState.skill:
-        final progress = (_attackTimer / 0.65).clamp(0.0, 0.99);
+        final progress = (_attackTimer / 0.38).clamp(0.0, 0.99);
         _animIndex = (progress * _skillSprites.length).floor();
         break;
       case BigMinionState.hurt:
@@ -330,15 +330,15 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
   void _startPunch(Spidey target) {
     state = BigMinionState.punching;
     _attackTimer = 0.0;
-    _attackCooldown = 1.8 + _random.nextDouble() * 0.4;
+    _attackCooldown = 0.85 + _random.nextDouble() * 0.25;
     AudioManager.instance.playPunch();
 
-    // Damage Spidey after brief windup
-    Future.delayed(const Duration(milliseconds: 220), () {
+    // Damage Spidey after rapid windup (faster attack speed)
+    Future.delayed(const Duration(milliseconds: 130), () {
       if (isMounted && !isDefeated && state == BigMinionState.punching) {
         final dist = (target.position.x - position.x).abs();
         final dy = (target.position.y - position.y).abs();
-        if (dist <= 62.0 && dy <= 60.0) {
+        if (dist <= 65.0 && dy <= 60.0) {
           target.takeDamage(15);
         }
       }
@@ -348,15 +348,15 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
   void _startSkill(Spidey target) {
     state = BigMinionState.skill;
     _attackTimer = 0.0;
-    _skillCooldown = 4.0 + _random.nextDouble() * 0.8;
+    _skillCooldown = 2.0 + _random.nextDouble() * 0.5;
     AudioManager.instance.playPunch();
 
-    // Heavy ground slam shockwave
-    Future.delayed(const Duration(milliseconds: 380), () {
+    // Heavy ground slam shockwave (faster execution)
+    Future.delayed(const Duration(milliseconds: 200), () {
       if (isMounted && !isDefeated && state == BigMinionState.skill) {
         final dist = (target.position.x - position.x).abs();
         final dy = (target.position.y - position.y).abs();
-        if (dist <= 90.0 && dy <= 50.0) {
+        if (dist <= 95.0 && dy <= 55.0) {
           target.takeDamage(25);
           target.velocity.y = -220.0;
           target.velocity.x = patrolDirection * 240.0;
@@ -453,10 +453,13 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
   void render(Canvas canvas) {
     super.render(canvas);
 
+    canvas.save();
+    // Offset downwards (+14.0px) so heavy combat boots plant firmly on the floor surface alongside Spidey and guards
+    canvas.translate(0, 14.0);
+
     // Flip sprite horizontally when facing left
     final facingRight = patrolDirection > 0;
     if (!facingRight) {
-      canvas.save();
       canvas.scale(-1, 1);
     }
 
@@ -519,9 +522,7 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
       );
     }
 
-    if (!facingRight) {
-      canvas.restore();
-    }
+    canvas.restore();
 
     // Health bar above head
     if (!isDefeated && health < maxHp) {
