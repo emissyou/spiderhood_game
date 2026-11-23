@@ -2,6 +2,7 @@ import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 
+import 'package:spideyhood/game/actors/enemies/big_minion.dart';
 import 'package:spideyhood/game/actors/enemies/thug.dart';
 import 'package:spideyhood/game/actors/enemies/viper_boss.dart';
 import 'package:spideyhood/game/actors/enemies/viper_guard.dart';
@@ -85,6 +86,15 @@ class WebAmmo extends PositionComponent with CollisionCallbacks, HasGameReferenc
           return;
         }
       }
+      for (final bigMinion in p.children.whereType<BigMinion>().toList()) {
+        if (!bigMinion.isDefeated && ammoBox.overlaps(bigMinion.toRect())) {
+          _hasCollided = true;
+          bigMinion.hitByWeb(3.0);
+          p.add(WebMark(position: position.clone()));
+          removeFromParent();
+          return;
+        }
+      }
       for (final guard in p.children.whereType<ViperGuard>().toList()) {
         if (!guard.isDefeated && ammoBox.overlaps(guard.toRect())) {
           _hasCollided = true;
@@ -131,6 +141,10 @@ class WebAmmo extends PositionComponent with CollisionCallbacks, HasGameReferenc
       removeFromParent();
     } else if (other is ViperBoss && other.bossState != BossState.escaped) {
       other.hitByWeb(direction);
+      parent?.add(WebMark(position: position.clone()));
+      removeFromParent();
+    } else if (other is BigMinion && !other.isDefeated) {
+      other.hitByWeb(3.0);
       parent?.add(WebMark(position: position.clone()));
       removeFromParent();
     } else if (other is ViperGuard && !other.isDefeated) {

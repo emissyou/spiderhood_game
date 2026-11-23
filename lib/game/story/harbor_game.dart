@@ -46,6 +46,7 @@ class HarborGame extends FlameGame
   // Platform Supply Drops
   static const int maxActiveDrops = 3;
   double _dropSpawnTimer = 0.0;
+  bool _hasSpawnedEmergencyHeal = false;
   final math.Random _random = math.Random();
 
   // Pointer aiming coordinates (wherever mouse is hovered or screen is clicked)
@@ -357,7 +358,14 @@ class HarborGame extends FlameGame
     _spawnDropAt(Vector2(1528, 471 + standingLevelOffset), DropType.shield);
 
     if (isFinalBossShowdown) {
-      // Final 1v1 Showdown on Harbor Surface (Chapter 5)
+      // Final Showdown on Harbor Surface (Chapter 5)
+      player.allowHealthRegen = true;
+
+      // Supply Drops across Harbor Surface Platforms and Dock
+      _spawnDropAt(Vector2(450, effectiveDockGround), DropType.heal);
+      _spawnDropAt(Vector2(1100, 520 + standingLevelOffset), DropType.heal);
+      _spawnDropAt(Vector2(1850, effectiveDockGround), DropType.webFluid);
+
       firstGuard = ViperGuard(position: Vector2(-999, -999), groundLevel: dockGroundLevel);
       secondGuard = ViperGuard(position: Vector2(-999, -999), groundLevel: dockGroundLevel);
       marksman = MinionWithGun(position: Vector2(-999, -999), groundLevel: dockGroundLevel);
@@ -848,8 +856,12 @@ class HarborGame extends FlameGame
     final dropX = plat.position.x + 30.0 + _random.nextDouble() * math.max(10.0, plat.size.x - 60.0);
     final dropY = plat.position.y;
 
-    final typeRoll = _random.nextInt(2);
-    final type = typeRoll == 0 ? DropType.webFluid : DropType.shield;
+    final typeRoll = _random.nextInt(3);
+    final type = switch (typeRoll) {
+      0 => DropType.heal,
+      1 => DropType.webFluid,
+      _ => DropType.shield,
+    };
     _spawnDropAt(Vector2(dropX, dropY), type);
   }
 
@@ -866,6 +878,14 @@ class HarborGame extends FlameGame
         _dropSpawnTimer = 0.0;
         _spawnRandomDrop();
       }
+
+      // Emergency heal drop when player health reaches 50%
+      if (!_hasSpawnedEmergencyHeal && player.health <= (player.effectiveMaxHealth * 0.50)) {
+        _hasSpawnedEmergencyHeal = true;
+        final dropX = (player.position.x + (player.isFacingRight ? 90.0 : -90.0)).clamp(250.0, 1950.0);
+        _spawnDropAt(Vector2(dropX, effectiveDockGround), DropType.heal);
+      }
+
       if (player.position.y >= mapHeight - 4.0 && player.state != SpideyState.swinging) {
         _handleWaterFall();
       }

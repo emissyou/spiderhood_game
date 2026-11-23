@@ -3,8 +3,10 @@ import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 
+import 'package:spideyhood/game/actors/enemies/big_minion.dart';
 import 'package:spideyhood/game/actors/enemies/viper_guard.dart';
 import 'package:spideyhood/game/actors/player/spidey.dart';
+import 'package:spideyhood/game/components/boss_energy_blast.dart';
 import 'package:spideyhood/game/components/cyber_buff_effect.dart';
 import 'package:spideyhood/game/components/damage_number.dart';
 import 'package:spideyhood/game/components/hex_shield_renderer.dart';
@@ -25,7 +27,7 @@ enum BossState {
   escaped,
 }
 
-enum BossAnimPose { idle, running, punching, kicking, skill, hurt, defeated }
+enum BossAnimPose { idle, running, punching, kicking, skill, hurt, defeated, flyIdle, flying, flyShoot }
 
 class _BossFrameData {
   final double imgW;
@@ -82,6 +84,15 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
   bool hasTriggeredEscape = false;
   double _enrageSkillCastTimer = 0.0;
 
+  // Enhanced Flying Boss mechanics (Phase 3 Evolution at <= 30% HP)
+  bool isFlying = false;
+  bool hasEvolved = false;
+  double flyAltitudeY = 0.0;
+  double _flySwayTimer = 0.0;
+  double _flyingShootTimer = 0.0;
+  double _flyingShootDuration = 0.0;
+  int _flyingShootCount = 0;
+
   /// True while the escape-wave minions have been summoned but not yet mounted in the world tree.
   /// Prevents the escape scenario from triggering for 1 frame before the new minions are visible.
   bool escapeMinionsPending = false;
@@ -94,6 +105,10 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
   final List<Sprite> _punchSprites = [];
   final List<Sprite> _kickSprites = [];
   final List<Sprite> _skillSprites = [];
+  final List<Sprite> _flyIdleSprites = [];
+  final List<Sprite> _flyingSprites = [];
+  Sprite? _attackEffectSprite;
+  Sprite? _skill2Sprite;
   Sprite? _hurtSprite;
   Sprite? _defeatedSprite;
   Sprite? _webOverlaySprite;
@@ -129,6 +144,17 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
     _BossFrameData(imgW: 236, imgH: 295, centerX: 117.5, feetY: 293.0, scaleRefH: 279.0),
   ];
 
+  static const List<_BossFrameData> _flyIdleData = [
+    _BossFrameData(imgW: 157, imgH: 192, centerX: 78.5, feetY: 190.0, scaleRefH: 192.0),
+    _BossFrameData(imgW: 186, imgH: 185, centerX: 93.0, feetY: 183.0, scaleRefH: 192.0),
+    _BossFrameData(imgW: 235, imgH: 216, centerX: 117.5, feetY: 214.0, scaleRefH: 192.0),
+  ];
+
+  static const List<_BossFrameData> _flyingData = [
+    _BossFrameData(imgW: 306, imgH: 172, centerX: 153.0, feetY: 165.0, scaleRefH: 192.0),
+    _BossFrameData(imgW: 258, imgH: 146, centerX: 129.0, feetY: 142.0, scaleRefH: 192.0),
+  ];
+
   static const _BossFrameData _hurtData =
       _BossFrameData(imgW: 204, imgH: 255, centerX: 104.0, feetY: 254.0, scaleRefH: 279.0);
 
@@ -154,6 +180,7 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
   final VoidCallback? onDefeated;
   bool isVisible = true;
   final bool escapesAtLowHealth;
+  final bool canEvolveToFlying;
   bool isFrozen = false;
   bool isWalkingOut = false;
   final double standingOffsetY;
@@ -166,9 +193,11 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
     this.standingOffsetY = 0.0,
     BossState initialBossState = BossState.meetingMinions,
     this.escapesAtLowHealth = true,
+    bool? canEvolveToFlying,
     this.isAggroEnabled = true,
     this.onDefeated,
-  }) : bossState = initialBossState,
+  }) : canEvolveToFlying = canEvolveToFlying ?? !escapesAtLowHealth,
+       bossState = initialBossState,
        super(
           position: position,
           size: size ?? Vector2(38, 68),
@@ -238,6 +267,31 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
     // 8. Sticky web overlay asset
     try {
       _webOverlaySprite = await Sprite.load('player/web_swing/4.png');
+    } catch (_) {}
+
+    // 9. Enhanced Flying Boss assets
+    _flyIdleSprites.clear();
+    for (int i = 1; i <= 3; i++) {
+      try {
+        final s = await Sprite.load('story/enemy/boss/enchance_boss/fly_idle/$i.png');
+        _flyIdleSprites.add(s);
+      } catch (_) {}
+    }
+
+    _flyingSprites.clear();
+    for (int i = 1; i <= 2; i++) {
+      try {
+        final s = await Sprite.load('story/enemy/boss/enchance_boss/flying/$i.png');
+        _flyingSprites.add(s);
+      } catch (_) {}
+    }
+
+    try {
+      _attackEffectSprite = await Sprite.load('story/enemy/boss/enchance_boss/attack_effect/1.png');
+    } catch (_) {}
+
+    try {
+      _skill2Sprite = await Sprite.load('story/enemy/boss/enchance_boss/skill_2/1.png');
     } catch (_) {}
   }
 
@@ -315,10 +369,17 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
       animPose = BossAnimPose.skill;
       _enrageSkillCastTimer = 0.70;
       AudioManager.instance.playPunch();
+      _shootBossEnergyBlast(isHeavy: true);
       return;
     }
 
-    // MILESTONE 2: Health becomes 10% -> Summon 5 minions, run away, and disappear!
+    // MILESTONE 2: Health becomes 30% or less -> Evolve into Enhanced Flying Boss!
+    if (canEvolveToFlying && !hasEvolved && health <= (maxHp * 0.30)) {
+      evolveToFlyingBoss();
+      return;
+    }
+
+    // MILESTONE 3: Health becomes 10% -> Summon 5 minions, run away, and disappear!
     if (escapesAtLowHealth && !hasTriggeredEscape && health <= (maxHp * 0.10)) {
       hasTriggeredEscape = true;
       bossState = BossState.escaping;
@@ -331,6 +392,70 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
       Future.microtask(() { escapeMinionsPending = false; });
       return;
     }
+  }
+
+  /// Evolve into the Enhanced Flying Boss at <= 30% HP
+  void evolveToFlyingBoss() {
+    hasEvolved = true;
+    isFlying = true;
+    showBuffEffect = true;
+    bossState = BossState.combat;
+    animPose = BossAnimPose.flyIdle;
+    flyAltitudeY = groundLevel - 160.0;
+    position.y = flyAltitudeY;
+    velocity.setZero();
+    isGrounded = false;
+    currentPlatform = null;
+    _flyingShootTimer = 0.0;
+    _flyingShootCount = 0;
+    AudioManager.instance.playJump();
+
+    _summonFlyingPhaseMinions();
+  }
+
+  /// Summon 1 Big Minion and 1 Normal Guard to attack Spidey together with the flying boss
+  void _summonFlyingPhaseMinions() {
+    if (parent == null) return;
+    AudioManager.instance.playJump();
+
+    // 1 Big Minion
+    final bigMinion = BigMinion(
+      position: Vector2((position.x - 140.0).clamp(320.0, 1850.0), groundLevel),
+      groundLevel: groundLevel,
+      standingOffsetY: standingOffsetY,
+      patrolRange: 180.0,
+      isAggroEnabled: true,
+    );
+    parent!.add(bigMinion);
+
+    // 1 Normal Minion (ViperGuard)
+    final normalGuard = ViperGuard(
+      position: Vector2((position.x + 140.0).clamp(320.0, 1850.0), groundLevel),
+      groundLevel: groundLevel,
+      standingOffsetY: standingOffsetY,
+      size: Vector2(28, 50),
+      patrolRange: 180.0,
+    );
+    normalGuard.isFrozen = false;
+    parent!.add(normalGuard);
+  }
+
+  /// Fire a long-distance energy blast (Skill 1 on ground or flying shooting attack)
+  void _shootBossEnergyBlast({bool isHeavy = false, Vector2? targetPos}) {
+    if (parent == null) return;
+    final spawnPos = Vector2(
+      position.x + (patrolDirection * (size.x * 0.5 + 12.0)),
+      isFlying ? position.y - (size.y * 0.35) : position.y - (size.y * 0.55),
+    );
+    final blast = BossEnergyBlast(
+      position: spawnPos,
+      direction: patrolDirection,
+      targetPosition: targetPos,
+      speed: isHeavy ? 520.0 : 480.0,
+      isHeavySkill: isHeavy,
+    );
+    parent!.add(blast);
+    AudioManager.instance.playPunch();
   }
 
   void _showImmuneFx() {
@@ -497,10 +622,67 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
       return;
     }
 
+    // 6.5. Enhanced Flying Boss Combat AI
+    if (isFlying) {
+      if (_hurtTimer > 0) _hurtTimer -= dt;
+
+      // Aerial floating sway
+      _flySwayTimer += dt;
+      final targetY = flyAltitudeY + math.sin(_flySwayTimer * 2.8) * 18.0;
+      position.y += (targetY - position.y) * math.min(1.0, dt * 4.0);
+
+      // Handle shooting duration pose
+      if (_flyingShootDuration > 0) {
+        _flyingShootDuration -= dt;
+        animPose = BossAnimPose.flyShoot;
+        velocity.x = 0;
+        _updateAnimation(dt, 0.12);
+        return;
+      }
+
+      final player = parent?.children.whereType<Spidey>().firstOrNull;
+      if (player != null) {
+        final dx = player.position.x - position.x;
+        patrolDirection = dx >= 0 ? 1.0 : -1.0;
+
+        // Maintain aerial combat distance (~160px to ~290px)
+        final dist = dx.abs();
+        if (dist > 300.0) {
+          velocity.x = patrolDirection * (chaseSpeed * 1.15) * speedFactor;
+          animPose = BossAnimPose.flying;
+        } else if (dist < 160.0) {
+          velocity.x = -patrolDirection * (chaseSpeed * 0.9) * speedFactor;
+          animPose = BossAnimPose.flying;
+        } else {
+          velocity.x = 0;
+          animPose = BossAnimPose.flyIdle;
+        }
+
+        position.x += velocity.x * dt;
+        position.x = position.x.clamp(220.0, 2040.0);
+
+        // Long-distance flying shooting attacks
+        _flyingShootTimer += dt;
+        if (_flyingShootTimer >= 2.2) {
+          _flyingShootTimer = 0.0;
+          _flyingShootCount++;
+          final isHeavy = (_flyingShootCount % 3 == 0);
+          _flyingShootDuration = 0.45;
+          animPose = BossAnimPose.flyShoot;
+          _shootBossEnergyBlast(isHeavy: isHeavy, targetPos: player.position.clone());
+        }
+      } else {
+        animPose = BossAnimPose.flyIdle;
+      }
+
+      _updateAnimation(dt, 0.14);
+      return;
+    }
+
     // 7. Active Combat & Enraged Combat: chase player, jump between platforms, punch & kick
     if (bossState == BossState.combat || bossState == BossState.enragedCombat) {
       // Allow active boss attacks to execute and finish even while taking damage
-      if (animPose == BossAnimPose.punching || animPose == BossAnimPose.kicking) {
+      if (animPose == BossAnimPose.punching || animPose == BossAnimPose.kicking || animPose == BossAnimPose.skill) {
         _attackTimer -= dt;
         _updateAnimation(dt, 0.10);
         if (_attackTimer <= 0) {
@@ -515,15 +697,16 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
       }
 
       if (parent != null) {
-        final player = (game is WarehouseGame)
-            ? (game as WarehouseGame).player
+        final gameRef = findGame();
+        final player = (gameRef is WarehouseGame)
+            ? gameRef.player
             : parent!.children.whereType<Spidey>().firstOrNull;
         if (player != null) {
           final dx = player.position.x - position.x;
           final dy = (player.position.y - position.y).abs();
 
           // In Chapter 4 Underground Facility, Boss stays on Floor 1 and only engages when player reaches Floor 1
-          final isMultiFloor = (game is UndergroundHarborGame) || (parent?.parent is UndergroundHarborGame);
+          final isMultiFloor = (gameRef is UndergroundHarborGame) || (parent?.parent is UndergroundHarborGame);
           if (isMultiFloor && dy > 70.0) {
             velocity.x = 0;
             animPose = BossAnimPose.idle;
@@ -533,6 +716,20 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
           if (dx.abs() >= 14.0) {
             patrolDirection = dx > 0 ? 1.0 : -1.0;
           }
+
+        // At mid-long range (130px - 550px): Boss casts Skill 1 and shoots projectile long distance!
+        if (dx.abs() >= 130.0 && dx.abs() <= 550.0 && _skillCooldown <= 0 && isGrounded) {
+          velocity.x = 0;
+          animPose = BossAnimPose.skill;
+          _attackTimer = 0.50;
+          _skillCooldown = hasTriggeredEnrage ? 3.0 : 4.5;
+          _animTimer = 0.0;
+          _animIndex = 0;
+          _hurtTimer = 0.0;
+          _shootBossEnergyBlast(isHeavy: hasTriggeredEnrage, targetPos: player.position.clone());
+          _applyMovementAndPhysics(dt);
+          return;
+        }
 
         // In close range (< 46px horizontal, < 30px vertical): Attack!
         // Even when taking damage, the boss still attacks when off cooldown!
@@ -662,6 +859,15 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
       case BossAnimPose.skill:
         maxFrames = _skillSprites.isNotEmpty ? _skillSprites.length : 1;
         break;
+      case BossAnimPose.flyIdle:
+        maxFrames = _flyIdleSprites.isNotEmpty ? _flyIdleSprites.length : 1;
+        break;
+      case BossAnimPose.flying:
+        maxFrames = _flyingSprites.isNotEmpty ? _flyingSprites.length : 1;
+        break;
+      case BossAnimPose.flyShoot:
+        maxFrames = _flyingSprites.isNotEmpty ? _flyingSprites.length : 1;
+        break;
       case BossAnimPose.hurt:
       case BossAnimPose.defeated:
         maxFrames = 1;
@@ -673,6 +879,8 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
   @override
   void onCollision(Set<Vector2> intersectionPoints, PositionComponent other) {
     super.onCollision(intersectionPoints, other);
+
+    if (isFlying && other is WarehousePlatform) return;
 
     if (other is WarehousePlatform) {
       final platTop = other.position.y;
@@ -743,7 +951,54 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
 
     bool spriteRendered = false;
 
-    if (animPose == BossAnimPose.defeated && _defeatedSprite != null) {
+    // Render Enhanced Flying Boss sprites when airborne
+    if (isFlying) {
+      if ((animPose == BossAnimPose.flyShoot || animPose == BossAnimPose.skill) && _flyingSprites.isNotEmpty) {
+        final sprite = _flyingSprites.length > 1 ? _flyingSprites[1] : _flyingSprites[0];
+        final data = _flyingData.length > 1 ? _flyingData[1] : _flyingData[0];
+        final scale = size.y / data.scaleRefH;
+        sprite.render(
+          canvas,
+          position: Vector2(-data.centerX * scale, -data.feetY * scale),
+          size: Vector2(data.imgW * scale, data.imgH * scale),
+        );
+        spriteRendered = true;
+
+        // Render shooting muzzle flare / blast effect asset in front of flying boss
+        final muzzleSprite = (_flyingShootCount % 3 == 0) ? _skill2Sprite : _attackEffectSprite;
+        if (muzzleSprite != null) {
+          final fxW = size.x * 0.9;
+          final fxH = size.y * 0.45;
+          muzzleSprite.render(
+            canvas,
+            position: Vector2(size.x * 0.25, -size.y * 0.60),
+            size: Vector2(fxW, fxH),
+          );
+        }
+      } else if (animPose == BossAnimPose.flying && _flyingSprites.isNotEmpty) {
+        final idx = _animIndex % _flyingSprites.length;
+        final data = idx < _flyingData.length ? _flyingData[idx] : _flyingData[0];
+        final scale = size.y / data.scaleRefH;
+        _flyingSprites[idx].render(
+          canvas,
+          position: Vector2(-data.centerX * scale, -data.feetY * scale),
+          size: Vector2(data.imgW * scale, data.imgH * scale),
+        );
+        spriteRendered = true;
+      } else if (_flyIdleSprites.isNotEmpty) {
+        final idx = _animIndex % _flyIdleSprites.length;
+        final data = idx < _flyIdleData.length ? _flyIdleData[idx] : _flyIdleData[0];
+        final scale = size.y / data.scaleRefH;
+        _flyIdleSprites[idx].render(
+          canvas,
+          position: Vector2(-data.centerX * scale, -data.feetY * scale),
+          size: Vector2(data.imgW * scale, data.imgH * scale),
+        );
+        spriteRendered = true;
+      }
+    }
+
+    if (!spriteRendered && animPose == BossAnimPose.defeated && _defeatedSprite != null) {
       final scale = size.y / _defeatedData.scaleRefH;
       _defeatedSprite!.render(
         canvas,
