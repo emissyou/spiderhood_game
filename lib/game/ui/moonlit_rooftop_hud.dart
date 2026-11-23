@@ -49,40 +49,40 @@ class _MoonlitRooftopHudState extends State<MoonlitRooftopHud> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Map Title Banner
+                // Map Title Banner (Compact for Mobile)
                 PixelContainer(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   backgroundColor: const Color(0xFF0F172A),
                   borderColor: const Color(0xFF38BDF8),
-                  borderWidth: 2.0,
+                  borderWidth: 1.5,
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.nightlight_round, color: Color(0xFF38BDF8), size: 14),
-                      SizedBox(width: 6),
+                      Icon(Icons.nightlight_round, color: Color(0xFF38BDF8), size: 12),
+                      SizedBox(width: 5),
                       Text(
                         'MOONLIT ROOFTOP CITYSCAPE',
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: 11,
+                          fontSize: 9.0,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 1.0,
+                          letterSpacing: 0.6,
                           fontFamily: 'monospace',
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: 4),
 
-                // Mission Objective Banner: Defeat All Enemies
+                // Mission Objective Banner: Defeat All Enemies (Smaller text for mobile)
                 PixelContainer(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                   backgroundColor: const Color(0xFF1E1B4B),
                   borderColor: game.defeatedEnemies >= game.totalEnemies
                       ? const Color(0xFF22C55E)
                       : const Color(0xFFA855F7),
-                  borderWidth: 1.5,
+                  borderWidth: 1.2,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -93,105 +93,26 @@ class _MoonlitRooftopHudState extends State<MoonlitRooftopHud> {
                         color: game.defeatedEnemies >= game.totalEnemies
                             ? const Color(0xFF22C55E)
                             : const Color(0xFFA855F7),
-                        size: 13,
+                        size: 11,
                       ),
-                      const SizedBox(width: 5),
+                      const SizedBox(width: 4),
                       Text(
-                        'MISSION: DEFEAT ALL ENEMIES (${game.defeatedEnemies}/${game.totalEnemies})',
+                        'OBJECTIVE: DEFEAT ALL (${game.defeatedEnemies}/${game.totalEnemies})',
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 9.5,
+                          fontSize: 8.5,
                           fontWeight: FontWeight.w900,
                           fontFamily: 'monospace',
-                          letterSpacing: 0.5,
+                          letterSpacing: 0.4,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
 
-                // 5 Hearts Health Bar
-                PixelContainer(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  backgroundColor: const Color(0xFF1E293B),
-                  borderColor: const Color(0xFF64748B),
-                  borderWidth: 1.5,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (int i = 0; i < game.player.effectiveMaxHealth; i++)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2.0),
-                          child: Icon(
-                            i < game.player.health ? Icons.favorite : Icons.favorite_border,
-                            color: i < game.player.health ? const Color(0xFFEF4444) : Colors.white24,
-                            size: 18,
-                          ),
-                        ),
-                      if (game.player.shieldTimer > 0) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF59E0B),
-                            borderRadius: BorderRadius.circular(4),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFFFACC15).withValues(alpha: 0.85),
-                                blurRadius: 8,
-                                spreadRadius: 1,
-                              ),
-                            ],
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.shield, color: Colors.white, size: 12),
-                              SizedBox(width: 3),
-                              Text(
-                                'SHIELD',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.w900,
-                                  fontFamily: 'monospace',
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                      if (game.player.activeGodMode) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF59E0B),
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.bolt, color: Colors.black, size: 11),
-                              Text(
-                                'GODMODE',
-                                style: TextStyle(
-                                  color: Colors.black,
-                                  fontSize: 8.5,
-                                  fontWeight: FontWeight.w900,
-                                  fontFamily: 'monospace',
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+                // Health Percent Bar (100% System)
+                _buildPlayerHealthPercent(game.player),
                 const SizedBox(height: 4),
 
                 // Web Fluid Gauge
@@ -304,27 +225,49 @@ class _MoonlitRooftopHudState extends State<MoonlitRooftopHud> {
             ),
           ),
 
-          // Controls (Bottom Left: 4-Way D-Pad: UP=Jump, DOWN=Platform Drop, LEFT/RIGHT=Move)
+          // Controls (Bottom Left: Horizontal Movement - ONLY LEFT & RIGHT)
           Positioned(
-            bottom: 20,
-            left: 18,
-            child: _buildDpad(
-              onUp: () => game.jump(),
-              onDown: () => game.dropDownPlatform(),
-              onLeftDown: () => game.startMoveLeft(),
-              onLeftUp: () => game.stopMove(),
-              onRightDown: () => game.startMoveRight(),
-              onRightUp: () => game.stopMove(),
+            bottom: 24,
+            left: 20,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildControlButton(
+                  icon: Icons.arrow_back,
+                  onDown: () => game.startMoveLeft(),
+                  onUp: () => game.stopMove(),
+                ),
+                const SizedBox(width: 14),
+                _buildControlButton(
+                  icon: Icons.arrow_forward,
+                  onDown: () => game.startMoveRight(),
+                  onUp: () => game.stopMove(),
+                ),
+              ],
             ),
           ),
 
-          // Controls (Bottom Right: Actions - identical style to Part 1, without JUMP button)
+          // Controls (Bottom Right: Actions - DROP, JUMP, PUNCH, KICK, SKILL, SWING)
           Positioned(
             bottom: 24,
             right: 16,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                _buildActionButton(
+                  label: 'DROP',
+                  subtitle: 'DOWN',
+                  color: const Color(0xFF64748B),
+                  onTap: () => game.dropDownPlatform(),
+                ),
+                const SizedBox(width: 8),
+                _buildActionButton(
+                  label: 'JUMP',
+                  subtitle: 'AIR LEAP',
+                  color: const Color(0xFF003049),
+                  onTap: () => game.jump(),
+                ),
+                const SizedBox(width: 8),
                 _buildActionButton(
                   label: 'PUNCH',
                   subtitle: '18 DMG',
@@ -352,7 +295,7 @@ class _MoonlitRooftopHudState extends State<MoonlitRooftopHud> {
                   label: 'SWING',
                   subtitle: game.player.swingCooldown > 0
                       ? '${game.player.swingCooldown.toStringAsFixed(1)}s'
-                      : '${game.player.webFluid.clamp(0, 10).toInt()}/10 WEB',
+                      : '${game.player.webFluid.clamp(0, 10).toInt()}/10',
                   color: (game.player.webFluid < 1.0 || game.player.swingCooldown > 0)
                       ? const Color(0xFF374151)
                       : const Color(0xFF028090),
@@ -468,127 +411,106 @@ class _MoonlitRooftopHudState extends State<MoonlitRooftopHud> {
     );
   }
 
-  Widget _buildDpad({
-    required VoidCallback onUp,
-    required VoidCallback onDown,
-    required VoidCallback onLeftDown,
-    required VoidCallback onLeftUp,
-    required VoidCallback onRightDown,
-    required VoidCallback onRightUp,
-  }) {
-    return SizedBox(
-      width: 138,
-      height: 138,
-      child: Stack(
+  Widget _buildPlayerHealthPercent(Spidey player) {
+    final pct = (player.health / player.effectiveMaxHealth).clamp(0.0, 1.0);
+    final percentInt = (pct * 100).round();
+    final hpColor = pct > 0.5
+        ? const Color(0xFF10B981)
+        : (pct > 0.25 ? const Color(0xFFF59E0B) : const Color(0xFFEF4444));
+
+    return PixelContainer(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      backgroundColor: const Color(0xFF0F172A),
+      borderColor: hpColor.withValues(alpha: 0.7),
+      borderWidth: 1.5,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Center hub connector
-          Positioned(
-            top: 46,
-            left: 46,
-            width: 46,
-            height: 46,
-            child: Container(
+          Icon(Icons.shield_outlined, color: hpColor, size: 14),
+          const SizedBox(width: 4),
+          Text(
+            'HP',
+            style: TextStyle(
+              color: hpColor,
+              fontSize: 10,
+              fontWeight: FontWeight.w900,
+              fontFamily: 'monospace',
+            ),
+          ),
+          const SizedBox(width: 6),
+          SizedBox(
+            width: 58,
+            height: 7,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: Stack(
+                children: [
+                  Container(color: Colors.white12),
+                  FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: pct,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [hpColor.withValues(alpha: 0.8), hpColor],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            '$percentInt%',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 10,
+              fontWeight: FontWeight.w900,
+              fontFamily: 'monospace',
+            ),
+          ),
+          if (player.shieldTimer > 0) ...[
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
               decoration: BoxDecoration(
-                color: const Color(0xFF0F172A),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: Colors.white24, width: 1.5),
+                color: const Color(0xFF00E5FF),
+                borderRadius: BorderRadius.circular(2),
               ),
-              child: const Center(
-                child: Icon(Icons.circle, color: Colors.white30, size: 8),
+              child: const Text(
+                'SHIELD',
+                style: TextStyle(color: Colors.black, fontSize: 8, fontWeight: FontWeight.w900),
               ),
             ),
-          ),
-          // UP: Jump
-          Positioned(
-            top: 0,
-            left: 46,
-            width: 46,
-            height: 46,
-            child: _buildDpadButton(
-              icon: Icons.arrow_upward,
-              label: 'JUMP',
-              onDown: onUp,
-            ),
-          ),
-          // DOWN: Drop Down Platform
-          Positioned(
-            bottom: 0,
-            left: 46,
-            width: 46,
-            height: 46,
-            child: _buildDpadButton(
-              icon: Icons.arrow_downward,
-              label: 'DOWN',
-              onDown: onDown,
-            ),
-          ),
-          // LEFT: Move Left
-          Positioned(
-            top: 46,
-            left: 0,
-            width: 46,
-            height: 46,
-            child: _buildDpadButton(
-              icon: Icons.arrow_back,
-              onDown: onLeftDown,
-              onUp: onLeftUp,
-            ),
-          ),
-          // RIGHT: Move Right
-          Positioned(
-            top: 46,
-            right: 0,
-            width: 46,
-            height: 46,
-            child: _buildDpadButton(
-              icon: Icons.arrow_forward,
-              onDown: onRightDown,
-              onUp: onRightUp,
-            ),
-          ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildDpadButton({
+  Widget _buildControlButton({
     required IconData icon,
-    String? label,
     required VoidCallback onDown,
-    VoidCallback? onUp,
+    required VoidCallback onUp,
   }) {
     return GestureDetector(
       onTapDown: (_) => onDown(),
-      onTapUp: (_) => onUp?.call(),
-      onTapCancel: () => onUp?.call(),
+      onTapUp: (_) => onUp(),
+      onTapCancel: () => onUp(),
       child: Container(
-        width: 46,
-        height: 46,
+        width: 52,
+        height: 52,
         decoration: BoxDecoration(
-          color: const Color(0xFF1E293B),
+          color: const Color(0xFF0F172A).withValues(alpha: 0.88),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.white38, width: 2),
+          border: Border.all(color: const Color(0xFF38BDF8), width: 2),
           boxShadow: const [
             BoxShadow(color: Colors.black54, offset: Offset(2, 2)),
           ],
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: Colors.white, size: label != null ? 20 : 24),
-            if (label != null)
-              Text(
-                label,
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 7.5,
-                  fontWeight: FontWeight.w900,
-                  fontFamily: 'monospace',
-                  letterSpacing: 0.5,
-                ),
-              ),
-          ],
-        ),
+        child: Icon(icon, color: Colors.white, size: 28),
       ),
     );
   }
@@ -615,27 +537,33 @@ class _MoonlitRooftopHudState extends State<MoonlitRooftopHud> {
               BoxShadow(color: Colors.black, offset: Offset(3, 3)),
             ],
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 11,
-                  fontFamily: 'monospace',
-                ),
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 10,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 7.5,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ],
               ),
-              Text(
-                subtitle,
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 8,
-                  fontFamily: 'monospace',
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

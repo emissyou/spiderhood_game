@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:spideyhood/game/actors/enemies/viper_boss.dart';
+import 'package:spideyhood/game/actors/player/spidey.dart';
 import 'package:spideyhood/game/services/audio_manager.dart';
 import 'package:spideyhood/game/story/harbor_game.dart';
 import 'package:spideyhood/game/ui/mode_select_screen.dart';
@@ -52,40 +53,40 @@ class _HarborHudState extends State<HarborHud> {
               children: [
                 // Map Title Banner
                 PixelContainer(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   backgroundColor: const Color(0xFF0F172A),
                   borderColor: const Color(0xFF38BDF8),
-                  borderWidth: 2.0,
+                  borderWidth: 1.5,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.directions_boat, color: Color(0xFF38BDF8), size: 14),
-                      const SizedBox(width: 6),
+                      const Icon(Icons.directions_boat, color: Color(0xFF38BDF8), size: 12),
+                      const SizedBox(width: 5),
                       Text(
                         game.isFinalBossShowdown
                             ? 'CHAPTER 5 • SURFACE SHOWDOWN'
                             : 'MANHATTAN HARBOR DOCKS',
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 11,
+                          fontSize: 9.5,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 1.0,
+                          letterSpacing: 0.8,
                           fontFamily: 'monospace',
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: 4),
 
                 // Mission Objective Banner
                 PixelContainer(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                   backgroundColor: const Color(0xFF0C4A6E),
                   borderColor: game.defeatedEnemies >= game.totalEnemies
                       ? const Color(0xFF22C55E)
                       : const Color(0xFF38BDF8),
-                  borderWidth: 1.5,
+                  borderWidth: 1.2,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -96,111 +97,28 @@ class _HarborHudState extends State<HarborHud> {
                         color: game.defeatedEnemies >= game.totalEnemies
                             ? const Color(0xFF22C55E)
                             : const Color(0xFF38BDF8),
-                        size: 13,
+                        size: 11,
                       ),
-                      const SizedBox(width: 5),
+                      const SizedBox(width: 4),
                       Text(
                         game.isFinalBossShowdown
                             ? 'MISSION: DEFEAT VIPER WARLORD (1V1 SHOWDOWN)'
                             : 'MISSION: SECURE HARBOR (${game.defeatedEnemies}/${game.totalEnemies})',
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 9.5,
+                          fontSize: 8.5,
                           fontWeight: FontWeight.w900,
                           fontFamily: 'monospace',
-                          letterSpacing: 0.5,
+                          letterSpacing: 0.4,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
 
-                // 5 Hearts Health Bar (Full heart, Half heart, Empty heart)
-                PixelContainer(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  backgroundColor: const Color(0xFF1E293B),
-                  borderColor: const Color(0xFF64748B),
-                  borderWidth: 1.5,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (int i = 0; i < game.player.effectiveMaxHealth; i++)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2.0),
-                          child: _buildHeartIcon(game.player.health - i),
-                        ),
-                      if (game.player.shieldTimer > 0) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF59E0B),
-                            borderRadius: BorderRadius.circular(4),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFFFACC15).withValues(alpha: 0.85),
-                                blurRadius: 8,
-                                spreadRadius: 1,
-                              ),
-                            ],
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.shield, color: Colors.white, size: 12),
-                              SizedBox(width: 3),
-                              Text(
-                                'SHIELD',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.w900,
-                                  fontFamily: 'monospace',
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                      if (game.player.activeGodMode) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF59E0B),
-                            borderRadius: BorderRadius.circular(4),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFFFACC15).withValues(alpha: 0.8),
-                                blurRadius: 6,
-                                spreadRadius: 1,
-                              ),
-                            ],
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.bolt, color: Colors.black, size: 12),
-                              SizedBox(width: 2),
-                              Text(
-                                'GODMODE',
-                                style: TextStyle(
-                                  color: Colors.black,
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.w900,
-                                  fontFamily: 'monospace',
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+                // Player Health Percent Gauge
+                _buildPlayerHealthPercent(game.player),
                 const SizedBox(height: 4),
 
                 // Web Fluid Gauge
@@ -902,40 +820,46 @@ class _HarborHudState extends State<HarborHud> {
       onTapUp: (_) => onTapUp?.call(),
       onTapCancel: () => onTapUp?.call(),
       child: Container(
-        width: 60,
-        height: 60,
+        width: 56,
+        height: 56,
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: borderColor ?? Colors.white, width: borderColor != null ? 2.5 : 2),
           boxShadow: const [
-            BoxShadow(color: Colors.black87, offset: Offset(2, 3)),
+            BoxShadow(color: Colors.black87, offset: Offset(2, 2)),
           ],
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w900,
-                fontSize: 10.5,
-                fontFamily: 'monospace',
-                letterSpacing: 0.5,
-              ),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 9.5,
+                    fontFamily: 'monospace',
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 7.0,
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'monospace',
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 7.5,
-                fontWeight: FontWeight.bold,
-                fontFamily: 'monospace',
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -969,46 +893,120 @@ class _HarborHudState extends State<HarborHud> {
     );
   }
 
-  Widget _buildHeartIcon(double remainingForThisHeart) {
-    if (remainingForThisHeart >= 1.0) {
-      return const Icon(
-        Icons.favorite,
-        color: Color(0xFFEF4444),
-        size: 18,
-      );
-    } else if (remainingForThisHeart >= 0.5) {
-      // Half-heart: Left half filled red, right half empty outline
-      return SizedBox(
-        width: 18,
-        height: 18,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            const Icon(
-              Icons.favorite_border,
-              color: Colors.white24,
-              size: 18,
+  Widget _buildPlayerHealthPercent(Spidey player) {
+    final double pct = (player.health / player.effectiveMaxHealth).clamp(0.0, 1.0);
+    final int pctInt = (pct * 100).toInt();
+    final Color barColor = pct > 0.5
+        ? const Color(0xFF10B981)
+        : (pct > 0.25 ? const Color(0xFFF59E0B) : const Color(0xFFEF4444));
+
+    return PixelContainer(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      backgroundColor: const Color(0xFF1E293B),
+      borderColor: const Color(0xFF64748B),
+      borderWidth: 1.2,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          const Icon(Icons.favorite, color: Color(0xFFEF4444), size: 13),
+          const SizedBox(width: 4),
+          const Text(
+            'HP ',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 9.5,
+              fontWeight: FontWeight.w900,
+              fontFamily: 'monospace',
             ),
-            ClipRect(
-              child: Align(
+          ),
+          Container(
+            width: 55,
+            height: 8,
+            decoration: BoxDecoration(
+              color: Colors.black54,
+              borderRadius: BorderRadius.circular(3),
+              border: Border.all(color: Colors.white30, width: 1),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: FractionallySizedBox(
                 alignment: Alignment.centerLeft,
-                widthFactor: 0.5,
-                child: const Icon(
-                  Icons.favorite,
-                  color: Color(0xFFEF4444),
-                  size: 18,
+                widthFactor: pct,
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [barColor.withValues(alpha: 0.7), barColor],
+                    ),
+                  ),
                 ),
               ),
             ),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            '$pctInt%',
+            style: TextStyle(
+              color: barColor,
+              fontSize: 9.5,
+              fontWeight: FontWeight.w900,
+              fontFamily: 'monospace',
+            ),
+          ),
+          if (player.shieldTimer > 0) ...[
+            const SizedBox(width: 5),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF59E0B),
+                borderRadius: BorderRadius.circular(3),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.shield, color: Colors.white, size: 10),
+                  SizedBox(width: 2),
+                  Text(
+                    'SHIELD',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 7.5,
+                      fontWeight: FontWeight.w900,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
-        ),
-      );
-    } else {
-      return const Icon(
-        Icons.favorite_border,
-        color: Colors.white24,
-        size: 18,
-      );
-    }
+          if (player.activeGodMode) ...[
+            const SizedBox(width: 5),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF59E0B),
+                borderRadius: BorderRadius.circular(3),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.bolt, color: Colors.black, size: 10),
+                  SizedBox(width: 2),
+                  Text(
+                    'GOD',
+                    style: TextStyle(
+                      color: Colors.black,
+                      fontSize: 7.5,
+                      fontWeight: FontWeight.w900,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }

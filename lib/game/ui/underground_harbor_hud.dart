@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
+import 'package:spideyhood/game/actors/player/spidey.dart';
 import 'package:spideyhood/game/components/missile_weapon.dart';
 import 'package:spideyhood/game/story/underground_harbor_game.dart';
 import 'package:spideyhood/game/ui/pixel_widgets.dart';
@@ -59,39 +60,107 @@ class _UndergroundHarborHudState extends State<UndergroundHarborHud> {
     }
   }
 
-  Widget _buildHeartIcon(int heartIndex, double currentHealth) {
-    final fullThreshold = heartIndex + 1.0;
-    final halfThreshold = heartIndex + 0.5;
+  Widget _buildPlayerHealthPercent(Spidey player) {
+    final pct = (player.health / player.effectiveMaxHealth).clamp(0.0, 1.0);
+    final percentInt = (pct * 100).round();
+    final hpColor = pct > 0.5
+        ? const Color(0xFF10B981)
+        : (pct > 0.25 ? const Color(0xFFF59E0B) : const Color(0xFFEF4444));
 
-    if (currentHealth >= fullThreshold) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 1.5),
-        child: Icon(Icons.favorite, color: Color(0xFFEF4444), size: 18),
-      );
-    } else if (currentHealth >= halfThreshold) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 1.5),
-        child: SizedBox(
-          width: 18,
-          height: 18,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              const Icon(Icons.favorite_border, color: Color(0xFF991B1B), size: 18),
-              ClipRect(
-                clipper: _HalfHeartClipper(),
-                child: const Icon(Icons.favorite, color: Color(0xFFEF4444), size: 18),
-              ),
-            ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: hpColor.withValues(alpha: 0.7), width: 1.2),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.shield_outlined, color: hpColor, size: 14),
+          const SizedBox(width: 4),
+          Text(
+            'HP',
+            style: TextStyle(
+              color: hpColor,
+              fontSize: 10,
+              fontWeight: FontWeight.w900,
+              fontFamily: 'monospace',
+            ),
           ),
-        ),
-      );
-    } else {
-      return const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 1.5),
-        child: Icon(Icons.favorite_border, color: Color(0xFF64748B), size: 18),
-      );
-    }
+          const SizedBox(width: 6),
+          SizedBox(
+            width: 58,
+            height: 7,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: Stack(
+                children: [
+                  Container(color: Colors.white12),
+                  FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: pct,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [hpColor.withValues(alpha: 0.8), hpColor],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            '$percentInt%',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 10,
+              fontWeight: FontWeight.w900,
+              fontFamily: 'monospace',
+            ),
+          ),
+          if (player.shieldTimer > 0) ...[
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+              decoration: BoxDecoration(
+                color: const Color(0xFF00E5FF),
+                borderRadius: BorderRadius.circular(2),
+              ),
+              child: const Text(
+                'SHIELD',
+                style: TextStyle(
+                  color: Colors.black,
+                  fontSize: 8,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ],
+          if (player.activeGodMode) ...[
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF59E0B),
+                borderRadius: BorderRadius.circular(2),
+              ),
+              child: const Text(
+                'GODMODE',
+                style: TextStyle(
+                  color: Colors.black,
+                  fontSize: 8,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   @override
@@ -129,7 +198,7 @@ class _UndergroundHarborHudState extends State<UndergroundHarborHud> {
                             'CHAPTER 4 • UNDERGROUND FACILITY',
                             style: TextStyle(
                               color: Color(0xFF38BDF8),
-                              fontSize: 10,
+                              fontSize: 8.5,
                               fontWeight: FontWeight.w900,
                               fontFamily: 'monospace',
                               letterSpacing: 0.8,
@@ -138,43 +207,11 @@ class _UndergroundHarborHudState extends State<UndergroundHarborHud> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 5),
 
-                    // Health Hearts Bar
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.80),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: Colors.white24, width: 1),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (int i = 0; i < player.effectiveMaxHealth; i++)
-                            _buildHeartIcon(i, player.health),
-                          if (player.activeGodMode) ...[
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF59E0B),
-                                borderRadius: BorderRadius.circular(2),
-                              ),
-                              child: const Text(
-                                'GODMODE',
-                                style: TextStyle(
-                                  color: Colors.black,
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 6),
+                    // Health Percent Bar (100% System)
+                    _buildPlayerHealthPercent(player),
+                    const SizedBox(height: 5),
 
                     // Web Fluid Bar
                     Container(
@@ -230,37 +267,37 @@ class _UndergroundHarborHudState extends State<UndergroundHarborHud> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                         decoration: BoxDecoration(
                           color: const Color(0xFF0F172A).withValues(alpha: 0.90),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: _getCurrentFloorColor(), width: 1.5),
+                          border: Border.all(color: _getCurrentFloorColor(), width: 1.2),
                         ),
                         child: Text(
                           _getCurrentFloorName(),
                           style: TextStyle(
                             color: _getCurrentFloorColor(),
-                            fontSize: 10.5,
+                            fontSize: 9.0,
                             fontWeight: FontWeight.bold,
                             fontFamily: 'monospace',
-                            letterSpacing: 1.0,
+                            letterSpacing: 0.8,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 2),
                       // Live Coordinates Pill: X and Y
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                         decoration: BoxDecoration(
                           color: Colors.black.withValues(alpha: 0.85),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFF00E5FF), width: 1.0),
+                          border: Border.all(color: const Color(0xFF00E5FF), width: 0.9),
                         ),
                         child: Text(
                           'SPIDEY: X=${player.position.x.toStringAsFixed(1)} | Y=${player.position.y.toStringAsFixed(1)}',
                           style: const TextStyle(
                             color: Color(0xFF00E5FF),
-                            fontSize: 9.5,
+                            fontSize: 8.0,
                             fontWeight: FontWeight.w900,
                             fontFamily: 'monospace',
                             letterSpacing: 0.5,
@@ -965,14 +1002,4 @@ class _MenuBtn {
   final VoidCallback onTap;
 
   _MenuBtn({required this.text, required this.color, required this.onTap});
-}
-
-class _HalfHeartClipper extends CustomClipper<Rect> {
-  @override
-  Rect getClip(Size size) {
-    return Rect.fromLTWH(0, 0, size.width * 0.5, size.height);
-  }
-
-  @override
-  bool shouldReclip(covariant CustomClipper<Rect> oldClipper) => false;
 }

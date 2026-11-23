@@ -646,17 +646,22 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
     }
     if (_invulnerableTimer > 0) return;
 
-    _invulnerableTimer = 0.8;
-    final double heartDamage = damagePerHitOverride ?? (amount >= 30 ? 2.0 : 1.0);
+    _invulnerableTimer = 0.90; // Extended invulnerability window for mobile defense
+    // Defense Up: Nano-spider suit absorbs incoming impact (50% defense increase)
+    final double rawDamage = (amount >= 50 ? 1.25 : (amount >= 30 ? 1.0 : 0.5));
+    final double heartDamage = damagePerHitOverride ?? rawDamage;
     health = math.max(0.0, health - heartDamage);
     AudioManager.instance.playPunch();
+
+    final percentLost = (heartDamage / effectiveMaxHealth * 100).round();
 
     // Spawn damage indicator above Spider-Man safely
     Future.microtask(() {
       if (parent != null) {
         parent?.add(
           DamageNumber(
-            amount: heartDamage,
+            amount: percentLost,
+            label: '-$percentLost%',
             position: position - Vector2(0, size.y + 12.0),
             color: const Color(0xFFEF4444),
           ),

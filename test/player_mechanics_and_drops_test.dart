@@ -34,18 +34,18 @@ void main() {
       expect(spidey.health, equals(5));
       expect(Spidey.maxHealth, equals(5));
 
-      // 1st hit -> 4 hearts
+      // 1st hit -> 4.5 health (Defense Up: takes 0.5 damage / 10% HP loss)
       spidey.takeDamage(18);
-      expect(spidey.health, equals(4));
+      expect(spidey.health, equals(4.5));
 
       // Immediate 2nd hit during invulnerability frames is blocked
       spidey.takeDamage(18);
-      expect(spidey.health, equals(4));
+      expect(spidey.health, equals(4.5));
 
-      // After invulnerability cooldown expires (0.8s)
-      spidey.update(0.85);
+      // After invulnerability cooldown expires (0.90s)
+      spidey.update(0.95);
       spidey.takeDamage(18);
-      expect(spidey.health, equals(3));
+      expect(spidey.health, equals(4.0));
     });
 
     test('Web fluid has max 10 swings, consumes 1 per swing, and regenerates slower (0.25/s)', () {
@@ -139,7 +139,7 @@ void main() {
       spidey.update(0.6);
       expect(spidey.shieldTimer, equals(0.0));
       spidey.takeDamage(18);
-      expect(spidey.health, equals(4)); // Now takes damage
+      expect(spidey.health, equals(4.5)); // Now takes 0.5 damage with Defense Up
     });
 
     test('Spidey attacks deal damage one at a time to closest enemy', () async {

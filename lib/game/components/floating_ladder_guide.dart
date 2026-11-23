@@ -70,14 +70,14 @@ class FloatingLadderGuide extends PositionComponent with HasGameReference {
     canvas.save();
     canvas.translate(0, bob);
 
-    // 1. Text Badge
+    // 1. Text Badge (Compact for mobile displays)
     final textSpan = TextSpan(
       text: label,
       style: const TextStyle(
         color: Color(0xFFFACC15),
-        fontSize: 10,
+        fontSize: 8.5,
         fontWeight: FontWeight.w900,
-        letterSpacing: 0.6,
+        letterSpacing: 0.5,
       ),
     );
     final textPainter = TextPainter(
@@ -85,8 +85,8 @@ class FloatingLadderGuide extends PositionComponent with HasGameReference {
       textDirection: TextDirection.ltr,
     )..layout();
 
-    final badgeW = textPainter.width + 16.0;
-    final badgeH = textPainter.height + 8.0;
+    final badgeW = textPainter.width + 12.0;
+    final badgeH = textPainter.height + 6.0;
     final badgeRect = RRect.fromRectAndRadius(
       Rect.fromCenter(center: Offset(0, badgeCenterY), width: badgeW, height: badgeH),
       const Radius.circular(4),
