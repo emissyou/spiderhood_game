@@ -589,11 +589,11 @@ void main() {
       expect(game.missileWeapon.position.y, equals(747.0));
 
       // Verify ladder guides point shifted +20px right per user specification
-      expect(game.ladder1Guide.position.x, equals(600.0));
+      expect(game.ladder1Guide.position.x, equals(620.0));
       expect(game.ladder1Guide.position.y, equals(UndergroundHarborGame.floor2LeftY));
-      expect(game.ladder2Guide.position.x, equals(1623.0));
+      expect(game.ladder2Guide.position.x, equals(1643.0));
       expect(game.ladder2Guide.position.y, equals(UndergroundHarborGame.floor3CatwalkY));
-      expect(game.doorExitGuide.position.x, equals(2140.0));
+      expect(game.doorExitGuide.position.x, equals(2160.0));
 
       // Verify Guard jumps when player is on an upper tier / catwalk
       // Place guard g3_1 on crane catwalk (Y = 319 + 35 = 354) and player on upper catwalk (Y = 289 + 35 = 324)

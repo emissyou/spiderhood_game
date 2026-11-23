@@ -426,23 +426,23 @@ class UndergroundHarborGame extends FlameGame
 
     // Floating Guides for Ladders (guides player down once floor enemies are defeated)
     // Shifted +20px right per user specification:
-    // Ladder 2 guide X = 1623.0, top rung Y = floor3CatwalkY
+    // Ladder 2 guide X = 1643.0, top rung Y = floor3CatwalkY
     ladder2Guide = FloatingLadderGuide(
-      position: Vector2(1623.0, floor3CatwalkY),
+      position: Vector2(1643.0, floor3CatwalkY),
       label: 'FLOOR 2 LADDER ⬇',
     );
     world.add(ladder2Guide);
 
-    // Ladder 1 guide X = 600.0, top rung Y = floor2LeftY
+    // Ladder 1 guide X = 620.0, top rung Y = floor2LeftY
     ladder1Guide = FloatingLadderGuide(
-      position: Vector2(600.0, floor2LeftY),
+      position: Vector2(620.0, floor2LeftY),
       label: 'FLOOR 1 LADDER ⬇',
     );
     world.add(ladder1Guide);
 
     // Floor 1 Right Exit Door Guide (Follow the Boss to the Surface)
     doorExitGuide = FloatingLadderGuide(
-      position: Vector2(2140.0, floor1Y - 14.0),
+      position: Vector2(2160.0, floor1Y - 14.0),
       label: 'FOLLOW THE BOSS ➡',
     );
     world.add(doorExitGuide);
