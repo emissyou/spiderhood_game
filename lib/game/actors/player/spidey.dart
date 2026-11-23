@@ -11,6 +11,7 @@ import 'package:spideyhood/game/actors/enemies/viper_guard.dart';
 import 'package:spideyhood/game/components/building.dart';
 import 'package:spideyhood/game/components/damage_number.dart';
 import 'package:spideyhood/game/components/ground.dart';
+import 'package:spideyhood/game/components/hex_shield_renderer.dart';
 import 'package:spideyhood/game/components/missile_weapon.dart';
 import 'package:spideyhood/game/components/web_ammo.dart';
 import 'package:spideyhood/game/components/web_mark.dart';
@@ -1193,107 +1194,17 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
       }
     }
 
-    // Invulnerable Shield Bubble (Enhanced Holographic Forcefield with Glowing Effects & Details)
+    // Invulnerable Shield Bubble (Sci-Fi Hexagonal Forcefield Bubble from Image 1)
     if (shieldTimer > 0) {
       final shieldCenter = Offset(0, -size.y * 0.5);
-      final pulse = math.sin(_shieldAnimTimer * 8.0) * 0.15 + 0.85;
-      final shieldRect = Rect.fromCenter(
+      HexShieldRenderer.renderBubble(
+        canvas: canvas,
         center: shieldCenter,
         width: size.x * 1.55,
-        height: size.y * 1.28,
+        height: size.y * 1.30,
+        animTime: _shieldAnimTimer,
+        primaryColor: const Color(0xFF00E5FF),
       );
-
-      // 1. Radiant Glowing Halo (Ambient Backlight)
-      final glowPaint = Paint()
-        ..color = const Color(0xFFFACC15).withValues(alpha: 0.45 * pulse)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10.0);
-      canvas.drawOval(shieldRect.inflate(5.0), glowPaint);
-
-      // 2. Dual-Tone Forcefield Fill (Luminous Radial Gradient)
-      final fillPaint = Paint()
-        ..shader = RadialGradient(
-          colors: [
-            const Color(0xFFFEF08A).withValues(alpha: 0.45),
-            const Color(0xFFFACC15).withValues(alpha: 0.28),
-            const Color(0xFFD97706).withValues(alpha: 0.48),
-          ],
-          stops: const [0.0, 0.65, 1.0],
-        ).createShader(shieldRect);
-      canvas.drawOval(shieldRect, fillPaint);
-
-      // 3. Cyber Shield Lattice & Energy Rib Details
-      final latticePaint = Paint()
-        ..color = const Color(0xFFFEF08A).withValues(alpha: 0.42 * pulse)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0;
-      // Concentric inner energy ring
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: shieldCenter,
-          width: shieldRect.width * 0.70,
-          height: shieldRect.height * 0.70,
-        ),
-        latticePaint,
-      );
-      // Horizontal equator energy line
-      canvas.drawLine(
-        Offset(shieldCenter.dx - shieldRect.width * 0.48, shieldCenter.dy),
-        Offset(shieldCenter.dx + shieldRect.width * 0.48, shieldCenter.dy),
-        latticePaint,
-      );
-      // Latitude energy arcs
-      canvas.drawLine(
-        Offset(shieldCenter.dx - shieldRect.width * 0.35, shieldCenter.dy - shieldRect.height * 0.25),
-        Offset(shieldCenter.dx + shieldRect.width * 0.35, shieldCenter.dy - shieldRect.height * 0.25),
-        latticePaint,
-      );
-      canvas.drawLine(
-        Offset(shieldCenter.dx - shieldRect.width * 0.35, shieldCenter.dy + shieldRect.height * 0.25),
-        Offset(shieldCenter.dx + shieldRect.width * 0.35, shieldCenter.dy + shieldRect.height * 0.25),
-        latticePaint,
-      );
-
-      // 4. Dual Glowing Borders
-      // Outer electric contour
-      final borderPaint = Paint()
-        ..color = const Color(0xFFFDE047).withValues(alpha: 0.95)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2;
-      canvas.drawOval(shieldRect, borderPaint);
-
-      // Inner laser highlight edge
-      final innerRimPaint = Paint()
-        ..color = Colors.white.withValues(alpha: 0.85)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0;
-      canvas.drawOval(shieldRect.deflate(2.2), innerRimPaint);
-
-      // 5. Holographic Specular Glint Arc (Curved Top-Left Sheen)
-      final glintPaint = Paint()
-        ..color = Colors.white.withValues(alpha: 0.90)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.4
-        ..strokeCap = StrokeCap.round;
-      canvas.drawArc(
-        shieldRect.deflate(3.2),
-        math.pi * 1.15,
-        math.pi * 0.42,
-        false,
-        glintPaint,
-      );
-
-      // 6. Orbiting Energy Sparkles / Nodes
-      final sparkPaint = Paint()..color = const Color(0xFFFFFBEB);
-      final sparkGlow = Paint()
-        ..color = const Color(0xFFFACC15).withValues(alpha: 0.6)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.5);
-      for (int i = 0; i < 3; i++) {
-        final angle = _shieldAnimTimer * 5.0 + (i * (math.pi * 2 / 3));
-        final sx = shieldCenter.dx + math.cos(angle) * (shieldRect.width * 0.52);
-        final sy = shieldCenter.dy + math.sin(angle) * (shieldRect.height * 0.52);
-        canvas.drawCircle(Offset(sx, sy), 4.0, sparkGlow);
-        canvas.drawCircle(Offset(sx, sy), 2.2, sparkPaint);
-      }
     }
 
     // Flip horizontally when facing left

@@ -139,6 +139,7 @@ class UndergroundHarborGame extends FlameGame
   bool hasTriggeredStoryPart4 = false;
   bool isWeaponDefensePhase = false;
   bool hasWeaponShieldTriggered = false;
+  bool hasHealth50DropTriggered = false;
   bool hasTriggeredStoryPart5 = false;
   bool isBossFighting = false;
   bool hasTriggeredBossFlee = false;
@@ -216,7 +217,7 @@ class UndergroundHarborGame extends FlameGame
     player.maxHearts = 5;
     player.health = 5.0;
     player.damagePerHitOverride = 0.5;
-    player.allowHealthRegen = false;
+    player.allowHealthRegen = true;
     player.maxWebDistanceOverride = 850.0;
     player.maxSwingDuration = null;
     player.swingCooldownMax = 0.0;
@@ -237,10 +238,16 @@ class UndergroundHarborGame extends FlameGame
     // 7. Spawn Viper Warlord Boss & 2 Big Minions at Floor 1 Yellow Area (X ≈ 1900)
     _spawnBossEncounter();
 
-    // 8. Supply Drops
-    _spawnDropAt(Vector2(780, floor3CraneY + characterStandingOffsetY - 10), DropType.webFluid);
-    _spawnDropAt(Vector2(1100, floor2BasinY + characterStandingOffsetY - 10), DropType.shield);
-    _spawnDropAt(Vector2(1650, floor1Y + characterStandingOffsetY - 10), DropType.webFluid);
+    // 8. Supply Drops (Floor 3, 2, and 1 Health Drops + Utility)
+    // Floor 3 Drops
+    _spawnDropAt(Vector2(520, floor3CatwalkY + characterStandingOffsetY - 10), DropType.heal, hasInfiniteLife: true);
+    _spawnDropAt(Vector2(780, floor3CraneY + characterStandingOffsetY - 10), DropType.webFluid, hasInfiniteLife: true);
+    // Floor 2 Drops
+    _spawnDropAt(Vector2(1100, floor2BasinY + characterStandingOffsetY - 10), DropType.shield, hasInfiniteLife: true);
+    _spawnDropAt(Vector2(1320, floor2BasinY + characterStandingOffsetY - 10), DropType.heal, hasInfiniteLife: true);
+    // Floor 1 Drops
+    _spawnDropAt(Vector2(950, floor1Y + characterStandingOffsetY - 10), DropType.heal, hasInfiniteLife: true);
+    _spawnDropAt(Vector2(1650, floor1Y + characterStandingOffsetY - 10), DropType.webFluid, hasInfiniteLife: true);
 
     // Initial mission objective banner
     showMissionNotice('MISSION: DEFEAT ALL ENEMIES AND PROCEED INTO DEEPER FLOOR', 5.0);
@@ -441,9 +448,11 @@ class UndergroundHarborGame extends FlameGame
     world.add(ladder1Guide);
 
     // Floor 1 Right Exit Door Guide (Follow the Boss to the Surface)
+    // Downward arrow removed per user request: points right to the surface exit door
     doorExitGuide = FloatingLadderGuide(
       position: Vector2(2160.0, floor1Y - 14.0),
       label: 'FOLLOW THE BOSS ➡',
+      showDownArrow: false,
     );
     world.add(doorExitGuide);
   }
@@ -638,8 +647,12 @@ class UndergroundHarborGame extends FlameGame
     world.add(missileWeapon);
   }
 
-  void _spawnDropAt(Vector2 pos, DropType type) {
-    final drop = PickupDrop(position: pos, type: type);
+  void _spawnDropAt(Vector2 pos, DropType type, {bool hasInfiniteLife = false}) {
+    final drop = PickupDrop(
+      position: pos,
+      type: type,
+      hasInfiniteLife: hasInfiniteLife,
+    );
     world.add(drop);
   }
 
@@ -904,6 +917,24 @@ class UndergroundHarborGame extends FlameGame
       if (missionNoticeTimer <= 0) {
         missionNotice = null;
       }
+    }
+
+    // Emergency Health Drop when player health drops to 50% or below (User requested)
+    if (player.health > 0 && player.health <= (player.effectiveMaxHealth * 0.5)) {
+      if (!hasHealth50DropTriggered) {
+        hasHealth50DropTriggered = true;
+        final dropX = (player.position.x + (player.isFacingRight ? 40.0 : -40.0)).clamp(60.0, mapWidth - 60.0);
+        final dropY = (player.currentPlatform != null
+                ? player.currentPlatform!.getYAt(player.position.x)
+                : player.position.y) +
+            characterStandingOffsetY -
+            10.0;
+        _spawnDropAt(Vector2(dropX, dropY), DropType.heal);
+        showMissionNotice('EMERGENCY HEALTH DROP RECEIVED! HEAL UP!', 4.0);
+      }
+    } else if (player.health > (player.effectiveMaxHealth * 0.5) + 0.5) {
+      // Allow trigger again if player has recovered well above 50%
+      hasHealth50DropTriggered = false;
     }
 
     if (player.isDefeated && !hasCompleted) {

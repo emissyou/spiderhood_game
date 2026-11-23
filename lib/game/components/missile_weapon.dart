@@ -4,6 +4,7 @@ import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 
 import 'package:spideyhood/game/components/damage_number.dart';
+import 'package:spideyhood/game/components/hex_shield_renderer.dart';
 import 'package:spideyhood/game/services/audio_manager.dart';
 
 /// Syndicate Missile Weapon stationed on Floor 1 (Right Side) of the Underground Harbor.
@@ -21,6 +22,7 @@ class MissileWeapon extends PositionComponent with CollisionCallbacks, HasGameRe
   Sprite? _destroyedSprite;
   int _currentFrame = 0;
   double _animTimer = 0.0;
+  double _shieldAnimTimer = 0.0;
   double _hitCooldown = 0.0;
   double _flashTimer = 0.0;
 
@@ -76,6 +78,7 @@ class MissileWeapon extends PositionComponent with CollisionCallbacks, HasGameRe
 
     if (_hitCooldown > 0) _hitCooldown -= dt;
     if (_flashTimer > 0) _flashTimer -= dt;
+    if (isImmune) _shieldAnimTimer += dt;
 
     if (!isDestroyed && _activeSprites.isNotEmpty) {
       _animTimer += dt;
@@ -225,22 +228,16 @@ class MissileWeapon extends PositionComponent with CollisionCallbacks, HasGameRe
       tp.paint(canvas, Offset(-tp.width * 0.5, barY - 11.0));
     }
 
-    // Forcefield / Shield Barrier Aura when immune
+    // Forcefield / Shield Barrier Aura when immune (Reference: Image 1 Sci-Fi Hexagonal Dome Shield)
     if (isImmune && !isDestroyed) {
-      final shieldPaint = Paint()
-        ..color = const Color(0xFF00E5FF).withValues(alpha: 0.28)
-        ..style = PaintingStyle.fill;
-      final shieldBorder = Paint()
-        ..color = const Color(0xFF00E5FF)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0;
-
-      final shieldRect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(-size.x * 0.65, -size.y - 18.0, size.x * 1.3, size.y + 24.0),
-        const Radius.circular(16),
+      HexShieldRenderer.renderDome(
+        canvas: canvas,
+        baseCenter: const Offset(0, 4.0),
+        width: size.x * 1.5,
+        height: size.y + 24.0,
+        animTime: _shieldAnimTimer,
+        primaryColor: const Color(0xFF00E5FF),
       );
-      canvas.drawRRect(shieldRect, shieldPaint);
-      canvas.drawRRect(shieldRect, shieldBorder);
 
       final textSpan = const TextSpan(
         text: 'SHIELDED (IMMUNE)',
@@ -250,10 +247,13 @@ class MissileWeapon extends PositionComponent with CollisionCallbacks, HasGameRe
           fontWeight: FontWeight.w900,
           fontFamily: 'monospace',
           letterSpacing: 0.5,
+          shadows: [
+            Shadow(color: Colors.black, blurRadius: 4, offset: Offset(1, 1)),
+          ],
         ),
       );
       final tp = TextPainter(text: textSpan, textDirection: TextDirection.ltr)..layout();
-      tp.paint(canvas, Offset(-tp.width * 0.5, -size.y - 28.0));
+      tp.paint(canvas, Offset(-tp.width * 0.5, -size.y - 34.0));
     }
   }
 }

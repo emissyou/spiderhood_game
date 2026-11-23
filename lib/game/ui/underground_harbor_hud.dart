@@ -301,6 +301,40 @@ class _UndergroundHarborHudState extends State<UndergroundHarborHud> {
                           ),
                         ),
                       ],
+                      // Fixed on-screen objective guide: FOLLOW THE BOSS ➡ (Image 2 without downward arrow)
+                      if (game.doorExitGuide.isGuideActive) ...[
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0F172A).withValues(alpha: 0.95),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: const Color(0xFFFACC15), width: 1.8),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFFFACC15).withValues(alpha: 0.45),
+                                blurRadius: 10,
+                                spreadRadius: 1,
+                              ),
+                            ],
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'FOLLOW THE BOSS ➡',
+                                style: TextStyle(
+                                  color: Color(0xFFFACC15),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.8,
+                                  fontFamily: 'monospace',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

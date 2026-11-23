@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 
 /// Floating animated guide positioned above a ladder.
 /// Appears when all enemies on that floor are defeated to guide the player down.
-class FloatingLadderGuide extends PositionComponent {
+class FloatingLadderGuide extends PositionComponent with HasGameReference {
   String label;
   bool isGuideActive;
+  final bool showDownArrow;
+  final bool clampToScreen;
 
   double _timer = 0.0;
 
@@ -33,6 +35,8 @@ class FloatingLadderGuide extends PositionComponent {
     required Vector2 position,
     this.label = 'USE LADDER ⬇',
     this.isGuideActive = false,
+    this.showDownArrow = true,
+    this.clampToScreen = false,
   }) : super(
           position: position,
           size: Vector2(120, 50),
@@ -61,6 +65,7 @@ class FloatingLadderGuide extends PositionComponent {
     if (!isGuideActive) return;
 
     final bob = math.sin(_timer * 4.5) * 4.0 - 4.0;
+    final badgeCenterY = showDownArrow ? -34.0 : -18.0;
 
     canvas.save();
     canvas.translate(0, bob);
@@ -83,7 +88,7 @@ class FloatingLadderGuide extends PositionComponent {
     final badgeW = textPainter.width + 16.0;
     final badgeH = textPainter.height + 8.0;
     final badgeRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: const Offset(0, -34), width: badgeW, height: badgeH),
+      Rect.fromCenter(center: Offset(0, badgeCenterY), width: badgeW, height: badgeH),
       const Radius.circular(4),
     );
 
@@ -93,23 +98,26 @@ class FloatingLadderGuide extends PositionComponent {
 
     textPainter.paint(
       canvas,
-      Offset(-textPainter.width * 0.5, -34 - textPainter.height * 0.5),
+      Offset(-textPainter.width * 0.5, badgeCenterY - textPainter.height * 0.5),
     );
 
     // 2. Animated Downward Neon Arrow pointing directly into the ladder opening
-    final arrowPath = Path();
-    arrowPath.moveTo(0, 0); // tip pointing EXACTLY at ladder target
-    arrowPath.lineTo(-9, -12);
-    arrowPath.lineTo(-4, -12);
-    arrowPath.lineTo(-4, -20);
-    arrowPath.lineTo(4, -20);
-    arrowPath.lineTo(4, -12);
-    arrowPath.lineTo(9, -12);
-    arrowPath.close();
+    // (Only drawn if showDownArrow is true)
+    if (showDownArrow) {
+      final arrowPath = Path();
+      arrowPath.moveTo(0, 0); // tip pointing EXACTLY at ladder target
+      arrowPath.lineTo(-9, -12);
+      arrowPath.lineTo(-4, -12);
+      arrowPath.lineTo(-4, -20);
+      arrowPath.lineTo(4, -20);
+      arrowPath.lineTo(4, -12);
+      arrowPath.lineTo(9, -12);
+      arrowPath.close();
 
-    canvas.drawPath(arrowPath, _glowPaint);
-    canvas.drawPath(arrowPath, _arrowPaint);
-    canvas.drawPath(arrowPath, _arrowBorder);
+      canvas.drawPath(arrowPath, _glowPaint);
+      canvas.drawPath(arrowPath, _arrowPaint);
+      canvas.drawPath(arrowPath, _arrowBorder);
+    }
 
     canvas.restore();
   }

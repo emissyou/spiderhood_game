@@ -7,6 +7,7 @@ import 'package:spideyhood/game/actors/enemies/viper_boss.dart';
 import 'package:spideyhood/game/actors/enemies/viper_guard.dart';
 import 'package:spideyhood/game/actors/player/spidey.dart';
 import 'package:spideyhood/game/components/gun_bullet.dart';
+import 'package:spideyhood/game/components/pickup_drop.dart';
 import 'package:spideyhood/game/services/audio_manager.dart';
 import 'package:spideyhood/game/services/story_progress_service.dart';
 import 'package:spideyhood/game/story/harbor_game.dart';
@@ -934,6 +935,53 @@ void main() {
         game.update(0.016);
         expect(guard.position.y, lessThanOrEqualTo(expectedSurfaceY));
       }
+    });
+
+    test('Health drops exist on each of the 3 floors and player health drops to 50% trigger emergency heal drop', () async {
+      final game = UndergroundHarborGame();
+      game.onGameResize(Vector2(800, 600));
+      await game.onLoad();
+
+      // Verify player healing is enabled
+      expect(game.player.allowHealthRegen, isTrue);
+
+      // Verify Floor 3 has a heal drop
+      final floor3HealDrops = game.world.children
+          .whereType<PickupDrop>()
+          .where((d) => d.type == DropType.heal && d.position.y < 420.0)
+          .toList();
+      expect(floor3HealDrops.isNotEmpty, isTrue);
+
+      // Verify Floor 2 has a heal drop
+      final floor2HealDrops = game.world.children
+          .whereType<PickupDrop>()
+          .where((d) => d.type == DropType.heal && d.position.y >= 420.0 && d.position.y < 580.0)
+          .toList();
+      expect(floor2HealDrops.isNotEmpty, isTrue);
+
+      // Verify Floor 1 has a heal drop
+      final floor1HealDrops = game.world.children
+          .whereType<PickupDrop>()
+          .where((d) => d.type == DropType.heal && d.position.y >= 580.0)
+          .toList();
+      expect(floor1HealDrops.isNotEmpty, isTrue);
+
+      // Verify door exit guide has downward arrow removed
+      expect(game.doorExitGuide.showDownArrow, isFalse);
+
+      // Verify emergency heal drop at 50% health:
+      // Player starts at full health (5.0 hearts)
+      expect(game.hasHealth50DropTriggered, isFalse);
+      final initialDropCount = game.world.children.whereType<PickupDrop>().length;
+
+      // Drop player health to 50% (2.5 hearts)
+      game.player.health = 2.5;
+      game.update(0.016);
+
+      // Emergency heal drop triggered and spawned near player
+      expect(game.hasHealth50DropTriggered, isTrue);
+      final newDropCount = game.world.children.whereType<PickupDrop>().length;
+      expect(newDropCount, equals(initialDropCount + 1));
     });
   });
 }

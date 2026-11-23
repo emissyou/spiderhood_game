@@ -3,6 +3,7 @@ import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 import 'package:spideyhood/game/actors/player/spidey.dart';
+import 'package:spideyhood/game/components/cyber_buff_effect.dart';
 import 'package:spideyhood/game/components/damage_number.dart';
 import 'package:spideyhood/game/config/game_config.dart';
 import 'package:spideyhood/game/services/audio_manager.dart';
@@ -14,6 +15,7 @@ enum DropType { heal, webFluid, shield, compoundV }
 class PickupDrop extends PositionComponent with CollisionCallbacks, HasGameReference {
   final DropType type;
   final double groundLevel;
+  final bool hasInfiniteLife;
   double _lifeTimer = 16.0;
   double _bobTimer = 0.0;
   double _verticalVelocity;
@@ -28,6 +30,7 @@ class PickupDrop extends PositionComponent with CollisionCallbacks, HasGameRefer
     required this.type,
     this.groundLevel = 496.0,
     bool startGrounded = true,
+    this.hasInfiniteLife = false,
   })  : _isGrounded = startGrounded,
         _verticalVelocity = startGrounded ? 0.0 : -120.0,
         super(
@@ -60,12 +63,14 @@ class PickupDrop extends PositionComponent with CollisionCallbacks, HasGameRefer
     super.update(dt);
     if (_isCollected) return;
 
-    _lifeTimer -= dt;
-    if (_lifeTimer <= 0) {
-      Future.microtask(() {
-        if (isMounted) removeFromParent();
-      });
-      return;
+    if (!hasInfiniteLife) {
+      _lifeTimer -= dt;
+      if (_lifeTimer <= 0) {
+        Future.microtask(() {
+          if (isMounted) removeFromParent();
+        });
+        return;
+      }
     }
 
     _bobTimer += dt;
@@ -162,6 +167,23 @@ class PickupDrop extends PositionComponent with CollisionCallbacks, HasGameRefer
   void render(Canvas canvas) {
     if (!isVisible) return;
     super.render(canvas);
+
+    // 1. High-Tech Cyber Buff Effect on Floor / Base (Reference: Image 3)
+    // Renders concentric ground cyber rings, rotating tech brackets, ascending vertical light beacon, and spark motes
+    final buffColor = switch (type) {
+      DropType.heal => const Color(0xFF10B981),
+      DropType.webFluid => const Color(0xFF38BDF8),
+      DropType.compoundV => const Color(0xFFA855F7),
+      DropType.shield => const Color(0xFF00E5FF),
+    };
+    CyberBuffEffect.render(
+      canvas: canvas,
+      groundCenter: Offset.zero,
+      radius: type == DropType.shield ? 24.0 : 20.0,
+      pillarHeight: 48.0,
+      timer: _bobTimer,
+      themeColor: buffColor,
+    );
 
     // Smooth floating bobbing motion (floating higher above ground/platform)
     final bobY = (math.sin(_bobTimer * 4.0) * 3.5) - 12.0;
