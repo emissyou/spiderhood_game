@@ -9,7 +9,7 @@ import 'package:spideyhood/game/services/audio_manager.dart';
 /// Syndicate Missile Weapon stationed on Floor 1 (Right Side) of the Underground Harbor.
 /// Features animated weapon cycle (1..3.png), health bar, and destroyed state (destroyed.png).
 class MissileWeapon extends PositionComponent with CollisionCallbacks, HasGameReference {
-  static const int maxHp = 200;
+  static const int maxHp = 1000;
   int health = maxHp;
   bool isDestroyed = false;
   bool isImmune = false;

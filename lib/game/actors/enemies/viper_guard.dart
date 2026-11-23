@@ -210,12 +210,17 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
     _hitCooldownTimer = 0.22;
     state = MinionState.hurt;
     _hurtTimer = 0.30;
-    currentPlatform = null;
 
     health -= amount;
-    velocity.x = knockbackDir * 240.0;
-    velocity.y = -160.0;
-    isGrounded = false;
+    velocity.x = knockbackDir * 180.0;
+
+    // Preserve grounded platform state during horizontal attacks to prevent sinking into the floor
+    if (isGrounded && currentPlatform != null) {
+      velocity.y = 0.0;
+      position.y = currentPlatform!.getYAt(position.x) + standingOffsetY;
+    } else {
+      velocity.y = 0.0;
+    }
 
     // Small, clean floating damage number directly above the enemy head
     parent?.add(
@@ -229,9 +234,11 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
     if (health <= 0) {
       isDefeated = true;
       state = MinionState.defeated;
-      currentPlatform = null;
       velocity.x = knockbackDir * 80.0;
-      velocity.y = -60.0;
+      velocity.y = 0.0;
+      if (currentPlatform != null) {
+        position.y = currentPlatform!.getYAt(position.x) + standingOffsetY;
+      }
       onDefeated?.call();
       Future.delayed(const Duration(milliseconds: 800), () {
         removeFromParent();
@@ -306,10 +313,15 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
     }
 
     if (isDefeated) {
-      velocity.y += GameConfig.gravity.y * dt;
-      position += velocity * dt;
-      final effectiveGround = groundLevel + standingOffsetY;
-      if (position.y >= effectiveGround) {
+      final effectiveGround = (currentPlatform != null ? currentPlatform!.getYAt(position.x) : groundLevel) + standingOffsetY;
+      if (position.y < effectiveGround) {
+        velocity.y += GameConfig.gravity.y * dt;
+        position.y = math.min(effectiveGround, position.y + velocity.y * dt);
+        if (position.y >= effectiveGround) {
+          position.y = effectiveGround;
+          velocity.setZero();
+        }
+      } else {
         position.y = effectiveGround;
         velocity.setZero();
       }
@@ -318,14 +330,22 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
 
     if (state == MinionState.hurt) {
       _hurtTimer -= dt;
-      velocity.y += GameConfig.gravity.y * dt;
-      position += velocity * dt;
-      final effectiveGround = groundLevel + standingOffsetY;
-      if (position.y >= effectiveGround) {
+      final effectiveGround = (currentPlatform != null ? currentPlatform!.getYAt(position.x) : groundLevel) + standingOffsetY;
+      if (position.y < effectiveGround) {
+        velocity.y += GameConfig.gravity.y * dt;
+        position.y = math.min(effectiveGround, position.y + velocity.y * dt);
+        if (position.y >= effectiveGround) {
+          position.y = effectiveGround;
+          velocity.y = 0.0;
+          isGrounded = true;
+        }
+      } else {
         position.y = effectiveGround;
-        velocity.setZero();
+        velocity.y = 0.0;
         isGrounded = true;
       }
+      position.x += velocity.x * dt;
+      velocity.x *= 0.88;
       if (_hurtTimer <= 0) {
         state = MinionState.running;
       }

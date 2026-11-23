@@ -59,6 +59,10 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
   double _webSlowTimer = 0.0;
   double _animTimer = 0.0;
   int _animIndex = 0;
+  int get animIndex => _animIndex;
+  bool _hasSkillLaunched = false;
+  bool _hasSkillSlammed = false;
+  double _skillSlamTimer = 0.0;
   final math.Random _random = math.Random();
 
   BigMinionState state = BigMinionState.idle;
@@ -223,10 +227,9 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
       if (spideys.isNotEmpty) targetSpidey = spideys.first;
     }
 
-    // AI Behaviors
+    // AI Behaviors (Hyper-Armor / Poise: Big Minion can still engage Spidey and attack even if taking damage / hurt)
     if (state != BigMinionState.punching &&
-        state != BigMinionState.skill &&
-        state != BigMinionState.hurt) {
+        state != BigMinionState.skill) {
       if (targetSpidey != null && !targetSpidey.isDefeated) {
         final dx = targetSpidey.position.x - position.x;
         final dy = (targetSpidey.position.y - position.y).abs();
@@ -261,7 +264,7 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
       }
     }
 
-    // Update attack durations (Faster attacks for relentless pressure)
+    // Update attack durations
     if (state == BigMinionState.punching) {
       _attackTimer += dt;
       velocity.x = 0;
@@ -270,10 +273,61 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
       }
     } else if (state == BigMinionState.skill) {
       _attackTimer += dt;
-      velocity.x = 0;
-      if (_attackTimer >= 0.38) {
-        state = BigMinionState.idle;
+      final effectiveFloor = (currentPlatform != null ? currentPlatform!.getYAt(position.x) : groundLevel) + standingOffsetY;
+
+      if (_attackTimer < 0.14) {
+        // Frame 1: Starting to jump (crouch on ground)
+        _animIndex = 0;
+        velocity.setZero();
+      } else if (!_hasSkillLaunched) {
+        // Launch into air
+        _hasSkillLaunched = true;
+        velocity.y = -380.0; // Upward leap
+        velocity.x = patrolDirection * 120.0; // Forward momentum towards Spidey
+        isGrounded = false;
+        _animIndex = 1; // Frame 2: Already in air
+        velocity.y += 1050.0 * dt;
+        position += velocity * dt;
+      } else if (!_hasSkillSlammed) {
+        // Frame 2: Already in air (rising and falling)
+        _animIndex = 1;
+        velocity.y += 1050.0 * dt;
+        position += velocity * dt;
+
+        // Check landing impact on the floor/platform
+        if (velocity.y > 0 && position.y >= effectiveFloor) {
+          position.y = effectiveFloor;
+          velocity.setZero();
+          isGrounded = true;
+          _hasSkillSlammed = true;
+          _skillSlamTimer = 0.0;
+          _animIndex = 2; // Frame 3: Smashing it into the ground!
+          AudioManager.instance.playPunch();
+
+          final victim = targetSpidey ?? _skillTarget;
+          if (victim != null && !victim.isDefeated) {
+            final dist = (victim.position.x - position.x).abs();
+            final dy = (victim.position.y - position.y).abs();
+            if (dist <= 120.0 && dy <= 60.0) {
+              victim.takeDamage(25);
+              victim.velocity.y = -220.0;
+              victim.velocity.x = patrolDirection * 240.0;
+              victim.isGrounded = false;
+            }
+          }
+        }
+      } else {
+        // Frame 3: Smashing it (recovery impact on ground)
+        _animIndex = 2;
+        velocity.setZero();
+        position.y = effectiveFloor;
+        isGrounded = true;
+        _skillSlamTimer += dt;
+        if (_skillSlamTimer >= 0.28 || _attackTimer >= 1.5) {
+          state = BigMinionState.idle;
+        }
       }
+      return;
     }
 
     // Apply movement
@@ -354,25 +408,22 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
     });
   }
 
+  Spidey? _skillTarget;
+
+  void startPunch(Spidey target) => _startPunch(target);
+  void startSkill(Spidey target) => _startSkill(target);
+
   void _startSkill(Spidey target) {
+    _skillTarget = target;
+    patrolDirection = target.position.x >= position.x ? 1.0 : -1.0;
     state = BigMinionState.skill;
     _attackTimer = 0.0;
-    _skillCooldown = 2.0 + _random.nextDouble() * 0.5;
-    AudioManager.instance.playPunch();
-
-    // Heavy ground slam shockwave (faster execution)
-    Future.delayed(const Duration(milliseconds: 200), () {
-      if (isMounted && !isDefeated && state == BigMinionState.skill) {
-        final dist = (target.position.x - position.x).abs();
-        final dy = (target.position.y - position.y).abs();
-        if (dist <= 95.0 && dy <= 55.0) {
-          target.takeDamage(25);
-          target.velocity.y = -220.0;
-          target.velocity.x = patrolDirection * 240.0;
-          target.isGrounded = false;
-        }
-      }
-    });
+    _animIndex = 0; // Frame 1: starting to jump (crouch windup)
+    _hasSkillLaunched = false;
+    _hasSkillSlammed = false;
+    _skillSlamTimer = 0.0;
+    _skillCooldown = 2.4 + _random.nextDouble() * 0.4;
+    velocity.setZero();
   }
 
   /// Called when player attacks with punch, kick, or web
@@ -393,8 +444,11 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
     // Juggernaut Armor: 25% damage reduction so Big Minion is significantly tougher than the boss
     final actualDamage = damage >= 1000 ? damage : math.max(1, (damage * 0.75).round());
     health = math.max(0, health - actualDamage);
-    _hurtTimer = 0.25;
-    state = BigMinionState.hurt;
+    _hurtTimer = 0.15;
+    // Juggernaut Hyper-Armor (Poise): Ongoing attacks (punch, skill jump/smash) are NEVER interrupted by damage!
+    if (state != BigMinionState.punching && state != BigMinionState.skill) {
+      state = BigMinionState.hurt;
+    }
 
     // Spawn damage number above head
     if (parent != null) {

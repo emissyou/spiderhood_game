@@ -377,10 +377,10 @@ class UndergroundHarborGame extends FlameGame
       isVisible: arePlatformsVisible,
       label: 'FLOOR 3 UPPER',
     ));
-    // Lower tier top-right: 1850..2172
+    // Lower tier top-right: 1800..2172 (extends under Ladder 3 to prevent void gap)
     platforms.add(WarehousePlatform(
-      position: Vector2(1850, floor3LowerTierY),
-      size: Vector2(322, 18),
+      position: Vector2(1800, floor3LowerTierY),
+      size: Vector2(372, 18),
       isElevated: true,
       isVisible: arePlatformsVisible,
       label: 'FLOOR 3 LOWER',
@@ -425,24 +425,24 @@ class UndergroundHarborGame extends FlameGame
     world.add(ladder3);
 
     // Floating Guides for Ladders (guides player down once floor enemies are defeated)
-    // Points EXACTLY at the ladder center and top rung entrance:
-    // Ladder 2 center X = 1591 + 12 = 1603.0, top rung Y = floor3CatwalkY
+    // Shifted +20px right per user specification:
+    // Ladder 2 guide X = 1623.0, top rung Y = floor3CatwalkY
     ladder2Guide = FloatingLadderGuide(
-      position: Vector2(1603.0, floor3CatwalkY),
+      position: Vector2(1623.0, floor3CatwalkY),
       label: 'FLOOR 2 LADDER ⬇',
     );
     world.add(ladder2Guide);
 
-    // Ladder 1 center X = 568 + 12 = 580.0, top rung Y = floor2LeftY
+    // Ladder 1 guide X = 600.0, top rung Y = floor2LeftY
     ladder1Guide = FloatingLadderGuide(
-      position: Vector2(580.0, floor2LeftY),
+      position: Vector2(600.0, floor2LeftY),
       label: 'FLOOR 1 LADDER ⬇',
     );
     world.add(ladder1Guide);
 
     // Floor 1 Right Exit Door Guide (Follow the Boss to the Surface)
     doorExitGuide = FloatingLadderGuide(
-      position: Vector2(2120.0, floor1Y - 14.0),
+      position: Vector2(2140.0, floor1Y - 14.0),
       label: 'FOLLOW THE BOSS ➡',
     );
     world.add(doorExitGuide);
@@ -1046,9 +1046,10 @@ class UndergroundHarborGame extends FlameGame
       }
     } else {
       // Floor containment: catch Spidey on Floor 3 if Floor 3 enemies are alive
+      // Strictly catches on Floor 3 lower tier / catwalk (240..350), never teleports to top catwalk (180.0)
       if (!areFloor3EnemiesDefeated && playerFeet > 380.0) {
         final f3Plat = platforms.firstWhere(
-          (p) => p.isElevated && p.position.y <= 330.0 && playerX >= p.position.x && playerX <= p.position.x + p.size.x,
+          (p) => p.isElevated && p.position.y >= 240.0 && p.position.y <= 350.0 && playerX >= p.position.x && playerX <= p.position.x + p.size.x,
           orElse: () => platforms.firstWhere((p) => p.position.y == floor3CatwalkY),
         );
         player.position.y = f3Plat.getYAt(playerX) + player.standingOffsetY;

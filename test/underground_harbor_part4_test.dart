@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:spideyhood/game/actors/enemies/big_minion.dart';
 import 'package:spideyhood/game/actors/enemies/minion_with_gun.dart';
 import 'package:spideyhood/game/actors/enemies/viper_boss.dart';
+import 'package:spideyhood/game/actors/enemies/viper_guard.dart';
 import 'package:spideyhood/game/actors/player/spidey.dart';
 import 'package:spideyhood/game/components/gun_bullet.dart';
 import 'package:spideyhood/game/services/audio_manager.dart';
@@ -182,17 +183,17 @@ void main() {
       // 2. Wave of 3 enemies is spawned on Floor 1
       expect(game.activeWeaponDefenders.length, equals(3));
 
-      // 3. Attack weapon down past 30% (maxHp is 200, 30% = 60 HP)
-      // Damage 140 -> health drops to 60 -> triggers shield guardian and immunity
-      game.missileWeapon.takeDamage(140);
-      expect(game.missileWeapon.health, equals(60));
+      // 3. Attack weapon down past 30% (maxHp is 1000, 30% = 300 HP)
+      // Damage 700 -> health drops to 300 -> triggers shield guardian and immunity
+      game.missileWeapon.takeDamage(700);
+      expect(game.missileWeapon.health, equals(300));
       expect(game.hasWeaponShieldTriggered, isTrue);
       expect(game.missileWeapon.isImmune, isTrue);
       expect(game.shieldGuardian, isNotNull);
 
       // Attacking immune weapon deals 0 damage
       game.missileWeapon.takeDamage(20);
-      expect(game.missileWeapon.health, equals(60)); // Still 60, immune!
+      expect(game.missileWeapon.health, equals(300)); // Still 300, immune!
 
       // Defeat shield guardian to break shield (fatal burst to pierce 2850 HP)
       game.shieldGuardian!.takeDamage(4000);
@@ -200,7 +201,7 @@ void main() {
 
       // Destroy weapon (update to clear missileWeapon hit cooldown)
       game.update(0.2);
-      game.missileWeapon.takeDamage(60);
+      game.missileWeapon.takeDamage(300);
       expect(game.missileWeapon.isDestroyed, isTrue);
       expect(game.hasTriggeredStoryPart5, isTrue);
       expect(game.boss.position.x, closeTo(360.0, 5.0)); // Boss is right near the weapon!
@@ -250,19 +251,19 @@ void main() {
       expect(weapon.position.y, equals(UndergroundHarborGame.floor1Y + UndergroundHarborGame.missileWeaponStandingOffsetY));
       expect(weapon.position.y, equals(747.0));
       expect(weapon.isDestroyed, isFalse);
-      expect(weapon.health, equals(200));
+      expect(weapon.health, equals(1000));
 
       // Spidey stands near the weapon on Floor 1 and punches
       game.player.position.setValues(210.0, UndergroundHarborGame.floor1Y + UndergroundHarborGame.characterStandingOffsetY);
       game.player.punch();
       game.update(0.016);
-      expect(weapon.health, equals(182)); // Drops by 18 on punch!
+      expect(weapon.health, equals(982)); // Drops by 18 on punch!
 
       // Spidey kicks the weapon (wait for punch animation to complete)
       game.update(0.35);
       game.player.kick();
       game.update(0.016);
-      expect(weapon.health, equals(150)); // Drops by 32 on kick!
+      expect(weapon.health, equals(950)); // Drops by 32 on kick!
     });
 
     testWidgets('ModeSelectScreen displays PART 4 button for testing and launches Part 4', (tester) async {
@@ -587,12 +588,12 @@ void main() {
       expect(game.missileWeapon.position.y, equals(UndergroundHarborGame.floor1Y + UndergroundHarborGame.missileWeaponStandingOffsetY));
       expect(game.missileWeapon.position.y, equals(747.0));
 
-      // Verify ladder guides point exactly at horizontal center and top of ladders
-      expect(game.ladder1Guide.position.x, equals(580.0));
+      // Verify ladder guides point shifted +20px right per user specification
+      expect(game.ladder1Guide.position.x, equals(600.0));
       expect(game.ladder1Guide.position.y, equals(UndergroundHarborGame.floor2LeftY));
-      expect(game.ladder2Guide.position.x, equals(1603.0));
+      expect(game.ladder2Guide.position.x, equals(1623.0));
       expect(game.ladder2Guide.position.y, equals(UndergroundHarborGame.floor3CatwalkY));
-      expect(game.doorExitGuide.position.x, equals(2120.0));
+      expect(game.doorExitGuide.position.x, equals(2140.0));
 
       // Verify Guard jumps when player is on an upper tier / catwalk
       // Place guard g3_1 on crane catwalk (Y = 319 + 35 = 354) and player on upper catwalk (Y = 289 + 35 = 324)
@@ -772,6 +773,120 @@ void main() {
       // Spidey did NOT teleport!
       expect(game.player.position.x, equals(initialPos.x));
       expect(game.player.position.y, equals(initialPos.y));
+    });
+
+    test('Big Minion skill jump animation uses 1 when starting, 2 in air, and 3 when smashing', () async {
+      final bigMinion = BigMinion(
+        position: Vector2(500.0, 687.0),
+        groundLevel: 652.0,
+        standingOffsetY: 35.0,
+      );
+      final spidey = Spidey(position: Vector2(570.0, 687.0));
+      final testWorld = World();
+      testWorld.add(bigMinion);
+      testWorld.add(spidey);
+
+      await bigMinion.onLoad();
+      await spidey.onLoad();
+      testWorld.update(0.016);
+
+      // Trigger skill against Spidey
+      bigMinion.startSkill(spidey);
+      expect(bigMinion.state, equals(BigMinionState.skill));
+
+      // Phase 1 (t < 0.14s): Frame 1 (1.png, index 0) when starting to jump on ground
+      expect(bigMinion.animIndex, equals(0));
+      expect(bigMinion.velocity.y, equals(0.0));
+
+      // Phase 2 (t ≈ 0.25s): Airborne leap! Frame 2 (2.png, index 1) already in air
+      bigMinion.update(0.18);
+      expect(bigMinion.state, equals(BigMinionState.skill));
+      expect(bigMinion.animIndex, equals(1));
+      expect(bigMinion.position.y, lessThan(687.0)); // Lifted off the ground into air!
+
+      // Phase 3: Gravity brings him back down to land and smash the ground
+      // Simulate airborne frames until landing
+      while (bigMinion.state == BigMinionState.skill && bigMinion.animIndex == 1) {
+        bigMinion.update(0.03);
+      }
+
+      // Frame 3 (3.png, index 2) when smashing it into the platform
+      expect(bigMinion.animIndex, equals(2));
+      expect(bigMinion.position.y, equals(687.0)); // Landed firmly on ground
+      expect(spidey.health, lessThan(Spidey.maxHealth.toDouble())); // Shockwave damaged Spidey!
+    });
+
+    test('Big Minion hyper-armor allows attacking through damage and taking hits during skill', () async {
+      final bigMinion = BigMinion(
+        position: Vector2(500.0, 687.0),
+        groundLevel: 652.0,
+        standingOffsetY: 35.0,
+      );
+      final spidey = Spidey(position: Vector2(535.0, 687.0));
+      final testWorld = World();
+      testWorld.add(bigMinion);
+      testWorld.add(spidey);
+
+      await bigMinion.onLoad();
+      await spidey.onLoad();
+
+      // Initiate skill
+      bigMinion.startSkill(spidey);
+      expect(bigMinion.state, equals(BigMinionState.skill));
+
+      // Spidey hits Big Minion with heavy attack while in skill
+      bigMinion.takeDamage(100);
+
+      // Poise check: attack is NOT interrupted, state remains skill
+      expect(bigMinion.state, equals(BigMinionState.skill));
+
+      // Health reduced with juggernaut armor (100 * 0.75 = 75 damage)
+      expect(bigMinion.health, equals(BigMinion.maxHp - 75));
+    });
+
+    test('Moving in gap below Ladder 3 steps on FLOOR 3 LOWER platform and does not teleport to top', () async {
+      final game = UndergroundHarborGame();
+      game.onGameResize(Vector2(800, 600));
+      await game.onLoad();
+
+      // Ladder 3 connects floor3TopY (180.0) down to floor3LowerTierY (340.0) at X = 1820..1844
+      // Place Spidey right at bottom of ladder 3 / gap area (X = 1825, Y = 365.0)
+      game.player.position.setValues(1825.0, 365.0);
+      game.player.velocity.setZero();
+
+      // Run collision update
+      game.update(0.016);
+
+      // Spidey must be firmly on FLOOR 3 LOWER platform (340.0 + 35.0 = 375.0)
+      // and NOT teleported to top catwalk (180.0 + 35.0 = 215.0)
+      expect(game.player.position.y, equals(UndergroundHarborGame.floor3LowerTierY + UndergroundHarborGame.characterStandingOffsetY));
+      expect(game.player.position.y, isNot(closeTo(215.0, 20.0)));
+      expect(game.player.currentPlatform?.label, equals('FLOOR 3 LOWER'));
+    });
+
+    test('Enemies do not sink into platforms when attacked', () async {
+      final game = UndergroundHarborGame();
+      game.onGameResize(Vector2(800, 600));
+      await game.onLoad();
+
+      // Position ViperGuard on Floor 3 Catwalk platform (Y = 289.0 + 50.0 = 339.0)
+      final guard = game.g3_1;
+      final expectedSurfaceY = UndergroundHarborGame.floor3CatwalkY + guard.standingOffsetY;
+      guard.position.setValues(1200.0, expectedSurfaceY);
+      guard.isGrounded = true;
+      game.update(0.016);
+
+      expect(guard.position.y, equals(expectedSurfaceY));
+
+      // Spidey attacks guard
+      guard.takeDamage(18, 1.0);
+      expect(guard.state, equals(MinionState.hurt));
+
+      // Over multiple physics frames while hurt, guard must NOT sink below platform surface
+      for (int i = 0; i < 15; i++) {
+        game.update(0.016);
+        expect(guard.position.y, lessThanOrEqualTo(expectedSurfaceY));
+      }
     });
   });
 }
