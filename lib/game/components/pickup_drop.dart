@@ -185,8 +185,8 @@ class PickupDrop extends PositionComponent with CollisionCallbacks, HasGameRefer
       themeColor: buffColor,
     );
 
-    // Smooth floating bobbing motion (floating higher above ground/platform)
-    final bobY = (math.sin(_bobTimer * 4.0) * 3.5) - 12.0;
+    // Smooth floating bobbing motion (lowered 10px closer to platform)
+    final bobY = (math.sin(_bobTimer * 4.0) * 3.5) - 2.0;
     final center = Offset(0, -size.y * 0.5 + bobY);
 
     // Glowing Effects & Details for Shield Drop (Applied to all parts)

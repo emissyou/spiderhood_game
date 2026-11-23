@@ -7,6 +7,7 @@ import 'package:spideyhood/game/services/story_progress_service.dart';
 import 'package:spideyhood/game/story/harbor_background.dart';
 import 'package:spideyhood/game/story/harbor_game.dart';
 import 'package:spideyhood/game/story/spidey_speech_bubble.dart';
+import 'package:spideyhood/game/ui/game_touch_controls.dart';
 import 'package:spideyhood/game/ui/harbor_hud.dart';
 import 'package:spideyhood/game/ui/harbor_loading_screen.dart';
 import 'package:spideyhood/game/ui/story_intro_screen.dart';
@@ -237,10 +238,10 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('JUMP'), findsOneWidget);
-      expect(find.text('PUNCH'), findsOneWidget);
-      expect(find.text('KICK'), findsOneWidget);
-      expect(find.text('SKILL'), findsOneWidget);
+      expect(find.byType(GameMovementControls), findsOneWidget);
+      expect(find.byType(GameActionControls), findsOneWidget);
+      expect(find.byType(FrameActionButton), findsNWidgets(2)); // Punch & Kick
+      expect(find.text('Skil'), findsOneWidget);
       expect(find.text('SWING'), findsNothing);
       expect(find.text('SKIP'), findsOneWidget);
       expect(find.textContaining('TARGET: VIPER WARLORD'), findsOneWidget);

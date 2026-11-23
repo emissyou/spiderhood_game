@@ -90,8 +90,11 @@ class BossEnergyBlast extends PositionComponent with CollisionCallbacks {
       AudioManager.instance.playPunch();
       removeFromParent();
     } else if (other is WarehousePlatform) {
-      _hasHit = true;
-      removeFromParent();
+      // Only destroy if blast has plunged deep into the platform surface, preventing premature floor clipping
+      if (position.y >= other.position.y + 12.0) {
+        _hasHit = true;
+        removeFromParent();
+      }
     }
   }
 

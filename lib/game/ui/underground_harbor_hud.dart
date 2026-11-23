@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
-import 'package:spideyhood/game/actors/player/spidey.dart';
 import 'package:spideyhood/game/components/missile_weapon.dart';
 import 'package:spideyhood/game/story/underground_harbor_game.dart';
+import 'package:spideyhood/game/ui/game_touch_controls.dart';
 import 'package:spideyhood/game/ui/pixel_widgets.dart';
 
 /// HUD for Chapter 4 Underground Harbor Facility.
@@ -60,109 +60,6 @@ class _UndergroundHarborHudState extends State<UndergroundHarborHud> {
     }
   }
 
-  Widget _buildPlayerHealthPercent(Spidey player) {
-    final pct = (player.health / player.effectiveMaxHealth).clamp(0.0, 1.0);
-    final percentInt = (pct * 100).round();
-    final hpColor = pct > 0.5
-        ? const Color(0xFF10B981)
-        : (pct > 0.25 ? const Color(0xFFF59E0B) : const Color(0xFFEF4444));
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.85),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: hpColor.withValues(alpha: 0.7), width: 1.2),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.shield_outlined, color: hpColor, size: 14),
-          const SizedBox(width: 4),
-          Text(
-            'HP',
-            style: TextStyle(
-              color: hpColor,
-              fontSize: 10,
-              fontWeight: FontWeight.w900,
-              fontFamily: 'monospace',
-            ),
-          ),
-          const SizedBox(width: 6),
-          SizedBox(
-            width: 58,
-            height: 7,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: Stack(
-                children: [
-                  Container(color: Colors.white12),
-                  FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: pct,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [hpColor.withValues(alpha: 0.8), hpColor],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            '$percentInt%',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 10,
-              fontWeight: FontWeight.w900,
-              fontFamily: 'monospace',
-            ),
-          ),
-          if (player.shieldTimer > 0) ...[
-            const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-              decoration: BoxDecoration(
-                color: const Color(0xFF00E5FF),
-                borderRadius: BorderRadius.circular(2),
-              ),
-              child: const Text(
-                'SHIELD',
-                style: TextStyle(
-                  color: Colors.black,
-                  fontSize: 8,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ),
-          ],
-          if (player.activeGodMode) ...[
-            const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF59E0B),
-                borderRadius: BorderRadius.circular(2),
-              ),
-              child: const Text(
-                'GODMODE',
-                style: TextStyle(
-                  color: Colors.black,
-                  fontSize: 8,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final player = game.player;
@@ -178,80 +75,90 @@ class _UndergroundHarborHudState extends State<UndergroundHarborHud> {
               top: 14,
               left: 14,
               child: SafeArea(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Chapter Title Badge
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0F172A).withValues(alpha: 0.90),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: const Color(0xFF38BDF8), width: 1.2),
-                      ),
-                      child: Row(
+                child: PixelContainer(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  backgroundColor: const Color(0xFF0F172A).withValues(alpha: 0.90),
+                  borderColor: const Color(0xFF38BDF8),
+                  borderWidth: 1.5,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // 1. Title
+                      const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.flash_on, color: Color(0xFF38BDF8), size: 12),
-                          const SizedBox(width: 4),
-                          const Text(
+                          Icon(Icons.flash_on, color: Color(0xFF38BDF8), size: 12),
+                          SizedBox(width: 4),
+                          Text(
                             'CHAPTER 4 • UNDERGROUND FACILITY',
                             style: TextStyle(
-                              color: Color(0xFF38BDF8),
-                              fontSize: 8.5,
+                              color: Colors.white,
+                              fontSize: 9.0,
                               fontWeight: FontWeight.w900,
+                              letterSpacing: 0.6,
                               fontFamily: 'monospace',
-                              letterSpacing: 0.8,
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 5),
+                      const SizedBox(height: 3),
 
-                    // Health Percent Bar (100% System)
-                    _buildPlayerHealthPercent(player),
-                    const SizedBox(height: 5),
-
-                    // Web Fluid Bar
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.80),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.4), width: 1),
-                      ),
-                      child: Row(
+                      // 2. Mission
+                      const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.blur_on, color: Color(0xFF38BDF8), size: 14),
-                          const SizedBox(width: 4),
-                          SizedBox(
-                            width: 80,
-                            height: 8,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(2),
-                              child: LinearProgressIndicator(
-                                value: (player.webFluid / player.effectiveMaxWebFluid).clamp(0.0, 1.0),
-                                backgroundColor: Colors.black45,
-                                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF38BDF8)),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
+                          Icon(Icons.gps_fixed, color: Color(0xFF38BDF8), size: 11),
+                          SizedBox(width: 4),
                           Text(
-                            '${player.webFluid.toInt()}/${player.effectiveMaxWebFluid}',
-                            style: const TextStyle(
-                              color: Color(0xFF38BDF8),
-                              fontSize: 10,
+                            'MISSION: DESTROY MISSILE WEAPON',
+                            style: TextStyle(
+                              color: Color(0xFFE2E8F0),
+                              fontSize: 8.0,
                               fontWeight: FontWeight.bold,
                               fontFamily: 'monospace',
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+
+                      // 3. Web Fluid Indicator
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.blur_on, color: Color(0xFF38BDF8), size: 13),
+                          const SizedBox(width: 4),
+                          SizedBox(
+                            width: 75,
+                            height: 7,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(2),
+                              child: LinearProgressIndicator(
+                                value: (player.webFluid / player.effectiveMaxWebFluid).clamp(0.0, 1.0),
+                                backgroundColor: Colors.black54,
+                                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF38BDF8)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            '${(player.webFluid * 10).toInt()}%',
+                            style: const TextStyle(
+                              color: Color(0xFF38BDF8),
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w900,
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                          if (player.shieldTimer > 0) ...[
+                            const SizedBox(width: 5),
+                            const Icon(Icons.shield, color: Color(0xFF00E5FF), size: 11),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -711,85 +618,33 @@ class _UndergroundHarborHudState extends State<UndergroundHarborHud> {
                 ),
               ),
 
-            // Bottom-Left Movement Controls: [◀ LEFT] and [RIGHT ▶]
+            // Bottom-Left Movement Controls: [◀] and [▶]
             Positioned(
               bottom: 24,
-              left: 24,
+              left: 20,
               child: SafeArea(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildControlButton(
-                      label: '◀',
-                      onDown: game.startMoveLeft,
-                      onUp: game.stopMoveLeft,
-                    ),
-                    const SizedBox(width: 14),
-                    _buildControlButton(
-                      label: '▶',
-                      onDown: game.startMoveRight,
-                      onUp: game.stopMoveRight,
-                    ),
-                  ],
+                child: GameMovementControls(
+                  onLeftDown: game.startMoveLeft,
+                  onLeftUp: game.stopMoveLeft,
+                  onRightDown: game.startMoveRight,
+                  onRightUp: game.stopMoveRight,
                 ),
               ),
             ),
 
-            // Bottom-Right Action Buttons: [DROP] [JUMP] [PUNCH] [KICK] [SKILL]
+            // Bottom-Right Action Buttons: Diamond Layout - JUMP [▲], DROP [▼], Punch, Kick, Skill
             Positioned(
-              bottom: 24,
-              right: 24,
+              bottom: 16,
+              right: 16,
               child: SafeArea(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Drop Down Through Platform
-                    _buildActionButton(
-                      label: 'DROP',
-                      subLabel: 'DOWN',
-                      color: const Color(0xFF64748B),
-                      onTap: game.dropDownPlatform,
-                    ),
-                    const SizedBox(width: 8),
-
-                    // Jump Button
-                    _buildActionButton(
-                      label: 'JUMP',
-                      color: const Color(0xFF38BDF8),
-                      onTap: game.jump,
-                    ),
-                    const SizedBox(width: 8),
-
-                    // Punch Button
-                    _buildActionButton(
-                      label: 'PUNCH',
-                      color: const Color(0xFFEF4444),
-                      onTap: game.attackPunch,
-                    ),
-                    const SizedBox(width: 8),
-
-                    // Kick Button
-                    _buildActionButton(
-                      label: 'KICK',
-                      color: const Color(0xFFF97316),
-                      onTap: game.attackKick,
-                    ),
-                    const SizedBox(width: 8),
-
-                    // Skill 1 (Web Shot)
-                    _buildActionButton(
-                      label: 'SKILL',
-                      subLabel: player.skill1Cooldown > 0
-                          ? '${player.skill1Cooldown.toStringAsFixed(1)}s'
-                          : (player.webFluid < 1.0 ? 'EMPTY' : 'WEB'),
-                      color: (player.skill1Cooldown > 0 || player.webFluid < 1.0)
-                          ? const Color(0xFF475569)
-                          : const Color(0xFFA855F7),
-                      onTap: (player.skill1Cooldown > 0 || player.webFluid < 1.0)
-                          ? null
-                          : game.useSkill,
-                    ),
-                  ],
+                child: GameActionControls(
+                  onJump: game.jump,
+                  onDown: game.dropDownPlatform,
+                  onPunch: game.attackPunch,
+                  onKick: game.attackKick,
+                  onSkill: game.useSkill,
+                  skillCooldown: player.skill1Cooldown,
+                  webFluid: player.webFluid,
                 ),
               ),
             ),
@@ -855,81 +710,6 @@ class _UndergroundHarborHudState extends State<UndergroundHarborHud> {
               ),
           ],
         );
-  }
-
-  Widget _buildControlButton({
-    required String label,
-    required VoidCallback onDown,
-    required VoidCallback onUp,
-  }) {
-    return GestureDetector(
-      onTapDown: (_) => onDown(),
-      onTapUp: (_) => onUp(),
-      onTapCancel: () => onUp(),
-      child: Container(
-        width: 58,
-        height: 58,
-        decoration: BoxDecoration(
-          color: const Color(0xFF0F172A).withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFF38BDF8), width: 2.0),
-        ),
-        child: Center(
-          child: Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildActionButton({
-    required String label,
-    String? subLabel,
-    required Color color,
-    VoidCallback? onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 54,
-        height: 54,
-        decoration: BoxDecoration(
-          color: onTap != null ? color.withValues(alpha: 0.88) : color.withValues(alpha: 0.35),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Colors.white54, width: 1.5),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.w900,
-                fontFamily: 'monospace',
-              ),
-            ),
-            if (subLabel != null)
-              Text(
-                subLabel,
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 8,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'monospace',
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
   }
 
   Widget _buildOverlayMenu({

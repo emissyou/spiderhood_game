@@ -1214,14 +1214,14 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
       }
     }
 
-    // Invulnerable Shield Bubble (Sci-Fi Hexagonal Forcefield Bubble from Image 1)
+    // Invulnerable Shield (Sci-Fi Half-Circle Forcefield Dome)
     if (shieldTimer > 0) {
-      final shieldCenter = Offset(0, -size.y * 0.5);
+      final shieldCenter = Offset(0, -size.y * 0.15);
       HexShieldRenderer.renderBubble(
         canvas: canvas,
         center: shieldCenter,
         width: size.x * 1.55,
-        height: size.y * 1.30,
+        height: size.y * 1.20,
         animTime: _shieldAnimTimer,
         primaryColor: const Color(0xFF00E5FF),
       );

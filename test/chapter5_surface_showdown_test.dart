@@ -180,12 +180,12 @@ void main() {
       expect(boss.isFlying, isTrue);
       expect(boss.animPose, equals(BossAnimPose.flyIdle));
 
-      // Check Big Minion & Guard spawned on exact player level
+      // Check Big Minion & Guard spawned (Big Minion lowered by 8px per user requirement)
       final bigMinion = arena.children.whereType<BigMinion>().firstOrNull;
       final normalGuard = arena.children.whereType<ViperGuard>().firstOrNull;
       expect(bigMinion, isNotNull);
-      expect(bigMinion!.position.y, equals(spidey.position.y));
-      expect(bigMinion.standingOffsetY, equals(0.0));
+      expect(bigMinion!.position.y, equals(spidey.position.y + 8.0));
+      expect(bigMinion.standingOffsetY, equals(8.0));
       expect(normalGuard, isNotNull);
       expect(normalGuard!.position.y, equals(spidey.position.y));
 
@@ -206,6 +206,56 @@ void main() {
       expect(boss.isFlying, isTrue);
       expect(boss.animPose, isNot(equals(BossAnimPose.hurt)));
       expect(boss.animPose, isNot(equals(BossAnimPose.idle)));
+    });
+
+    test('Chapter 5 Web Pull: When pulling flying boss, yanks to ground for 3s allowing attacks, then flies up with 5s cooldown', () {
+      final arena = Component();
+      final spidey = Spidey(position: Vector2(400, 631));
+      final boss = ViperBoss(
+        position: Vector2(600, 420),
+        groundLevel: 631.0,
+        initialBossState: BossState.combat,
+        escapesAtLowHealth: false,
+        canEvolveToFlying: true,
+        isAggroEnabled: true,
+      );
+      arena.add(spidey);
+      arena.add(boss);
+
+      boss.evolveToFlyingBoss();
+      expect(boss.isFlying, isTrue);
+      expect(boss.canBePulledDown, isTrue);
+
+      // Spidey shoots web and pulls boss to the ground
+      final pulled = boss.pullDownByWeb(spidey);
+      expect(pulled, isTrue);
+      expect(boss.isGroundedByWeb, isTrue);
+      expect(boss.webPullGroundedTimer, closeTo(3.0, 0.05));
+      expect(boss.position.y, equals(spidey.position.y));
+
+      // Player attacks boss while grounded
+      final hpBefore = boss.health;
+      boss.takeDamage(20);
+      expect(boss.health, lessThan(hpBefore));
+
+      // Simulate 1.5s passing -> still grounded
+      boss.update(1.5);
+      expect(boss.isGroundedByWeb, isTrue);
+      expect(boss.webPullGroundedTimer, closeTo(1.5, 0.1));
+
+      // Simulate remaining 1.6s passing -> grounded timer expires, boss flies back up!
+      boss.update(1.6);
+      expect(boss.isGroundedByWeb, isFalse);
+      expect(boss.isFlying, isTrue);
+      expect(boss.position.y, lessThan(spidey.position.y)); // Back in the air
+
+      // Cooldown timer active for 5s (1.9s remaining) -> cannot be pulled down again immediately
+      expect(boss.canBePulledDown, isFalse);
+      expect(boss.webPullCooldownTimer, greaterThan(0.0));
+
+      // Simulate 5s cooldown passing -> can be pulled again
+      boss.update(5.0);
+      expect(boss.canBePulledDown, isTrue);
     });
   });
 }

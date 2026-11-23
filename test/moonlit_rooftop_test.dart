@@ -10,6 +10,7 @@ import 'package:spideyhood/game/components/gun_bullet.dart';
 import 'package:spideyhood/game/services/audio_manager.dart';
 import 'package:spideyhood/game/services/story_progress_service.dart';
 import 'package:spideyhood/game/story/moonlit_rooftop_game.dart';
+import 'package:spideyhood/game/ui/game_touch_controls.dart';
 import 'package:spideyhood/game/ui/mode_select_screen.dart';
 import 'package:spideyhood/game/ui/moonlit_loading_screen.dart';
 import 'package:spideyhood/game/ui/moonlit_rooftop_hud.dart';
@@ -24,6 +25,10 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMessageHandler(
       'flutter/assets',
       (ByteData? message) async {
+        if (message != null) {
+          final str = utf8.decode(message.buffer.asUint8List(), allowMalformed: true);
+          if (str.contains('AssetManifest')) return null;
+        }
         return ByteData.view(mockPng.buffer);
       },
     );
@@ -143,13 +148,11 @@ void main() {
         ),
       );
 
-      expect(find.text('MOONLIT ROOFTOP CITYSCAPE'), findsOneWidget);
-      expect(find.text('SWING'), findsOneWidget);
-      expect(find.text('JUMP'), findsOneWidget);
-      expect(find.text('DOWN'), findsOneWidget);
-      expect(find.text('PUNCH'), findsOneWidget);
-      expect(find.text('KICK'), findsOneWidget);
-      expect(find.text('SKILL'), findsOneWidget);
+      expect(find.text('CHAPTER 2 • MOONLIT ROOFTOP'), findsOneWidget);
+      expect(find.byType(GameMovementControls), findsOneWidget);
+      expect(find.byType(GameActionControls), findsOneWidget);
+      expect(find.byType(FrameActionButton), findsNWidgets(2)); // Punch & Kick
+      expect(find.text('Skil'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
     });

@@ -221,7 +221,7 @@ class HexShieldRenderer {
     canvas.restore();
   }
 
-  /// Renders a full spherical/elliptical hexagonal forcefield bubble around a floating or moving entity (e.g. Spidey).
+  /// Renders a sci-fi half-circle (semi-circular dome) energy shield barrier around Spidey.
   static void renderBubble({
     required Canvas canvas,
     required Offset center,
@@ -234,57 +234,79 @@ class HexShieldRenderer {
     canvas.translate(center.dx, center.dy);
 
     final pulse = math.sin(animTime * 4.0) * 0.12 + 0.88;
-    final rx = width * 0.5;
-    final ry = height * 0.5;
-    final bubbleRect = Rect.fromCenter(center: Offset.zero, width: width, height: height);
+    final r = math.max(width * 0.58, height * 0.72);
+    final circleRect = Rect.fromCircle(center: Offset.zero, radius: r);
 
-    // 1. Ambient outer glow halo
+    // Precise half-circle path: base line on X-axis, curved dome above from -X to +X
+    final halfCirclePath = Path()
+      ..moveTo(-r, 0)
+      ..arcTo(circleRect, math.pi, math.pi, false)
+      ..lineTo(r, 0)
+      ..close();
+
+    // 1. Ambient outer glow along the semi-circle dome
     _glowHaloPaint.color = primaryColor.withValues(alpha: 0.38 * pulse);
-    canvas.drawOval(bubbleRect.inflate(6.0), _glowHaloPaint);
+    canvas.drawArc(circleRect.inflate(5.0), math.pi, math.pi, false, _glowHaloPaint);
 
-    // 2. Translucent forcefield body
+    // 2. Translucent half-circle forcefield body
     final fillGrad = RadialGradient(
+      center: const Alignment(0, 0.2),
+      radius: 0.95,
       colors: [
-        primaryColor.withValues(alpha: 0.10 * pulse),
-        primaryColor.withValues(alpha: 0.28 * pulse),
-        primaryColor.withValues(alpha: 0.06 * pulse),
+        primaryColor.withValues(alpha: 0.08 * pulse),
+        primaryColor.withValues(alpha: 0.26 * pulse),
+        primaryColor.withValues(alpha: 0.05 * pulse),
       ],
-      stops: const [0.0, 0.7, 1.0],
-    ).createShader(bubbleRect);
-    canvas.drawOval(bubbleRect, Paint()..shader = fillGrad);
+      stops: const [0.0, 0.65, 1.0],
+    ).createShader(circleRect);
+    canvas.drawPath(halfCirclePath, Paint()..shader = fillGrad);
 
-    // 3. Dual glowing rims
+    // 3. Dual glowing semi-circle curved rims & flat baseline
     final borderPaint = Paint()
-      ..color = primaryColor.withValues(alpha: 0.85 * pulse)
+      ..color = primaryColor.withValues(alpha: 0.88 * pulse)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
-    canvas.drawOval(bubbleRect, borderPaint);
+      ..strokeWidth = 2.2;
+    canvas.drawArc(circleRect, math.pi, math.pi, false, borderPaint);
 
     final innerRim = Paint()
-      ..color = Colors.white.withValues(alpha: 0.70)
+      ..color = Colors.white.withValues(alpha: 0.75)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
-    canvas.drawOval(bubbleRect.deflate(2.0), innerRim);
+      ..strokeWidth = 1.1;
+    canvas.drawArc(circleRect.deflate(2.2), math.pi, math.pi, false, innerRim);
 
-    // 4. Hexagonal Lattice mapped on bubble
+    // Glowing base line connecting the bottom of the half-circle
+    final baseLinePaint = Paint()
+      ..color = primaryColor.withValues(alpha: 0.75 * pulse)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8;
+    canvas.drawLine(Offset(-r, 0), Offset(r, 0), baseLinePaint);
+    canvas.drawLine(
+      Offset(-r + 4, 0),
+      Offset(r - 4, 0),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.85)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.9,
+    );
+
+    // 4. Hexagonal Lattice clipped neatly inside the half-circle
+    canvas.save();
+    canvas.clipPath(halfCirclePath);
+
     const int rows = 4;
-    for (int r = 0; r < rows; r++) {
-      final v = (r + 0.5) / rows;
-      final angleY = (v - 0.5) * math.pi * 0.75;
-      final rowY = math.sin(angleY) * ry;
-      final rowRx = rx * math.cos(angleY);
+    for (int row = 0; row < rows; row++) {
+      final v = (row + 0.5) / rows;
+      final cellY = -r * v * 0.92;
+      final rowW = math.sqrt(math.max(0.0, (r * r) - (cellY * cellY))) * 1.8;
 
-      const int cols = 5;
+      final cols = 3 + row;
       for (int c = 0; c < cols; c++) {
         final u = (c + 0.5) / cols;
-        final angleX = (u - 0.5) * math.pi * 0.85;
-        final cellX = math.sin(angleX) * rowRx;
-        final cellY = rowY + math.cos(angleX) * (ry * 0.15);
+        final cellX = (u - 0.5) * rowW;
 
-        final hx = (width * 0.08) * math.cos(angleX).clamp(0.4, 1.0);
-        final hy = (height * 0.10);
-
-        final cellShimmer = math.sin(animTime * 4.5 + r * 1.8 + c * 2.2) * 0.18 + 0.82;
+        final hx = r * 0.12;
+        final hy = r * 0.10;
+        final cellShimmer = math.sin(animTime * 4.5 + row * 1.8 + c * 2.2) * 0.20 + 0.80;
 
         final hexPath = Path();
         for (int i = 0; i < 6; i++) {
@@ -304,20 +326,19 @@ class HexShieldRenderer {
 
         _hexStrokePaint
           ..color = primaryColor.withValues(alpha: 0.65 * cellShimmer)
-          ..strokeWidth = 1.2;
+          ..strokeWidth = 1.1;
         canvas.drawPath(hexPath, _hexStrokePaint);
       }
     }
+    canvas.restore();
 
-    // 5. Orbiting energy sparks & tech rings
-    final orbitRect = Rect.fromCenter(center: Offset.zero, width: width * 1.15, height: height * 0.55);
-    final orbitAngle = animTime * 2.0;
+    // 5. Orbiting energy sweep along the dome perimeter
+    final sweepAngle = math.pi + (animTime * 2.5 % (math.pi * 0.65));
     _arcPaint
-      ..color = primaryColor.withValues(alpha: 0.85)
-      ..strokeWidth = 2.0
+      ..color = Colors.white.withValues(alpha: 0.9)
+      ..strokeWidth = 2.4
       ..strokeCap = StrokeCap.round;
-    canvas.drawArc(orbitRect, orbitAngle, math.pi * 0.5, false, _arcPaint);
-    canvas.drawArc(orbitRect, orbitAngle + math.pi, math.pi * 0.5, false, _arcPaint);
+    canvas.drawArc(circleRect.inflate(1.0), sweepAngle, math.pi * 0.25, false, _arcPaint);
 
     canvas.restore();
   }

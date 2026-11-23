@@ -6,6 +6,7 @@ import 'package:spideyhood/game/actors/player/spidey.dart';
 import 'package:spideyhood/game/services/audio_manager.dart';
 import 'package:spideyhood/game/services/story_progress_service.dart';
 import 'package:spideyhood/game/story/warehouse_game.dart';
+import 'package:spideyhood/game/ui/game_touch_controls.dart';
 import 'package:spideyhood/game/ui/moonlit_rooftop_screen.dart';
 import 'package:spideyhood/game/ui/pixel_widgets.dart';
 
@@ -138,75 +139,79 @@ class _StoryQuestHudState extends State<StoryQuestHud> {
               ),
             ),
 
-          // Top Left: Player Status (HP & Fluid) & Story Quest Objectives Tracker
+          // Top Left: Title -> Mission -> Web Fluid Indicator
           Positioned(
             top: 12,
             left: 14,
             child: PixelContainer(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              backgroundColor: const Color(0xFF131724),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              backgroundColor: const Color(0xFF131724).withValues(alpha: 0.90),
               borderColor: const Color(0xFF10B981),
-              borderWidth: 2.0,
+              borderWidth: 1.5,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Row 1: Player HP % & Web Fluid in 1 row
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      _buildPlayerHealthPercent(game.player),
-                      const SizedBox(width: 10),
-                      _buildPlayerWebFluidRow(game.player),
-                      if (game.player.shieldTimer > 0) ...[
-                        const SizedBox(width: 6),
-                        _buildPlayerShieldBadge(game.player),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  const Divider(color: Colors.white24, height: 1),
-                  const SizedBox(height: 5),
-                  // Row 2: Location Header
+                  // 1. Title
                   const Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.shield, color: Color(0xFF10B981), size: 13),
+                      Icon(Icons.shield, color: Color(0xFF10B981), size: 12),
                       SizedBox(width: 4),
                       Text(
-                        'LOCATION 1: ABANDONED FACTORY',
+                        'CHAPTER 1 • ABANDONED FACTORY',
                         style: TextStyle(
-                          color: Color(0xFF10B981),
+                          color: Colors.white,
+                          fontSize: 9.0,
                           fontWeight: FontWeight.w900,
-                          fontSize: 9.5,
-                          fontFamily: 'monospace',
                           letterSpacing: 0.6,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+
+                  // 2. Mission
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        game.defeatedGuards >= WarehouseGame.targetGuards
+                            ? Icons.check_circle
+                            : Icons.gps_fixed,
+                        color: game.defeatedGuards >= WarehouseGame.targetGuards
+                            ? const Color(0xFF22C55E)
+                            : const Color(0xFF10B981),
+                        size: 11,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        game.boss.hasTriggeredEscape
+                            ? 'MISSION: PURSUE VIPER WARLORD'
+                            : 'MISSION: NEUTRALIZE SENTRIES (${game.defeatedGuards}/${WarehouseGame.targetGuards})',
+                        style: const TextStyle(
+                          color: Color(0xFFE2E8F0),
+                          fontSize: 8.0,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'monospace',
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 4),
-                  _buildObjectiveRow(
-                    text: 'Recover Compound-V: ${game.collectedCores}/${WarehouseGame.targetCores}',
-                    isDone: game.collectedCores >= WarehouseGame.targetCores,
+
+                  // 3. Web Fluid Indicator
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildPlayerWebFluidRow(game.player),
+                      if (game.player.shieldTimer > 0) ...[
+                        const SizedBox(width: 5),
+                        _buildPlayerShieldBadge(game.player),
+                      ],
+                    ],
                   ),
-                  const SizedBox(height: 2.5),
-                  _buildObjectiveRow(
-                    text: 'Neutralize Viper Sentries: ${game.defeatedGuards}/${WarehouseGame.targetGuards}',
-                    isDone: game.defeatedGuards >= WarehouseGame.targetGuards,
-                  ),
-                  const SizedBox(height: 2.5),
-                  _buildObjectiveRow(
-                    text: 'Infiltrate Deep Sector Terminal',
-                    isDone: game.terminalReached,
-                  ),
-                  if (game.boss.hasTriggeredEscape) ...[
-                    const SizedBox(height: 2.5),
-                    _buildObjectiveRow(
-                      text: 'Pursue Warlord: ${game.player.position.x.toInt().clamp(0, 1434)}/1434m',
-                      isDone: game.hasTriggeredEscapeScenario,
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -292,77 +297,36 @@ class _StoryQuestHudState extends State<StoryQuestHud> {
 
           // Controls (Bottom Left: Move Pad - active with subtle opacity during cutscene)
           Positioned(
-            bottom: 16,
-            left: 16,
+            bottom: 24,
+            left: 20,
             child: SafeArea(
               child: Opacity(
                 opacity: game.isEntranceCutscene ? 0.45 : 1.0,
-                child: Row(
-                  children: [
-                    _buildControlButton(
-                      icon: Icons.arrow_back,
-                      onDown: () => game.startMoveLeft(),
-                      onUp: () => game.stopMove(),
-                    ),
-                    const SizedBox(width: 10),
-                    _buildControlButton(
-                      icon: Icons.arrow_forward,
-                      onDown: () => game.startMoveRight(),
-                      onUp: () => game.stopMove(),
-                    ),
-                  ],
+                child: GameMovementControls(
+                  onLeftDown: () => game.startMoveLeft(),
+                  onLeftUp: () => game.stopMove(),
+                  onRightDown: () => game.startMoveRight(),
+                  onRightUp: () => game.stopMove(),
                 ),
               ),
             ),
           ),
 
-          // Controls (Bottom Right: Actions - active with subtle opacity during cutscene)
+          // Controls (Bottom Right: Diamond Actions - active with subtle opacity during cutscene)
           Positioned(
             bottom: 16,
-            right: 14,
+            right: 16,
             child: SafeArea(
               child: Opacity(
                 opacity: game.isEntranceCutscene ? 0.45 : 1.0,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildActionButton(
-                      label: 'PUNCH',
-                      subtitle: '18 DMG',
-                      color: const Color(0xFFD62828),
-                      onTap: () => game.punch(),
-                    ),
-                    const SizedBox(width: 6),
-                    _buildActionButton(
-                      label: 'KICK',
-                      subtitle: '32 DMG',
-                      color: const Color(0xFFF77F00),
-                      onTap: () => game.kick(),
-                    ),
-                    const SizedBox(width: 6),
-                    _buildActionButton(
-                      label: 'SKILL',
-                      subtitle: game.player.skill1Cooldown > 0
-                          ? '${game.player.skill1Cooldown.toStringAsFixed(1)}s'
-                          : 'WEB SHOT',
-                      color: game.player.skill1Cooldown > 0 ? const Color(0xFF4A148C) : const Color(0xFF7209B7),
-                      onTap: game.player.skill1Cooldown > 0 ? null : () => game.useSkill(),
-                    ),
-                    const SizedBox(width: 6),
-                    _buildActionButton(
-                      label: 'SWING',
-                      subtitle: '${game.player.webFluid.clamp(0, 10).toInt()}/10 WEB',
-                      color: game.player.webFluid < 1.0 ? const Color(0xFF374151) : const Color(0xFF028090),
-                      onTap: () => game.shootWebAhead(),
-                    ),
-                    const SizedBox(width: 6),
-                    _buildActionButton(
-                      label: 'JUMP',
-                      subtitle: 'LEAP',
-                      color: const Color(0xFF003049),
-                      onTap: () => game.jump(),
-                    ),
-                  ],
+                child: GameActionControls(
+                  onJump: () => game.jump(),
+                  onDown: () => game.dropDownPlatform(),
+                  onPunch: () => game.punch(),
+                  onKick: () => game.kick(),
+                  onSkill: () => game.useSkill(),
+                  skillCooldown: game.player.skill1Cooldown,
+                  webFluid: game.player.webFluid,
                 ),
               ),
             ),
@@ -554,139 +518,6 @@ class _StoryQuestHudState extends State<StoryQuestHud> {
     );
   }
 
-  Widget _buildObjectiveRow({required String text, required bool isDone}) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          isDone ? Icons.check_circle : Icons.radio_button_unchecked,
-          color: isDone ? const Color(0xFF10B981) : Colors.white38,
-          size: 11,
-        ),
-        const SizedBox(width: 5),
-        Text(
-          text,
-          style: TextStyle(
-            color: isDone ? const Color(0xFF10B981) : Colors.white70,
-            fontSize: 8.5,
-            fontWeight: isDone ? FontWeight.bold : FontWeight.normal,
-            fontFamily: 'monospace',
-            decoration: isDone ? TextDecoration.lineThrough : null,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildControlButton({
-    required IconData icon,
-    required VoidCallback onDown,
-    required VoidCallback onUp,
-  }) {
-    return GestureDetector(
-      onTapDown: (_) => onDown(),
-      onTapUp: (_) => onUp(),
-      onTapCancel: () => onUp(),
-      child: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: const Color(0xFF1E1E24),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.white24, width: 2),
-          boxShadow: const [
-            BoxShadow(color: Colors.black, offset: Offset(2, 2)),
-          ],
-        ),
-        child: Icon(icon, color: Colors.white, size: 24),
-      ),
-    );
-  }
-
-  Widget _buildPlayerHealthPercent(Spidey player) {
-    final double pct = (player.health / Spidey.maxHealth).clamp(0.0, 1.0);
-    final int pctInt = (pct * 100).toInt();
-    final Color barColor = pct > 0.5
-        ? const Color(0xFF10B981)
-        : (pct > 0.25 ? const Color(0xFFF59E0B) : const Color(0xFFEF4444));
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        const Icon(Icons.favorite, color: Color(0xFFEF4444), size: 14),
-        const SizedBox(width: 4),
-        const Text(
-          'HP ',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 10.5,
-            fontWeight: FontWeight.w900,
-            fontFamily: 'monospace',
-          ),
-        ),
-        Container(
-          width: 55,
-          height: 9,
-          decoration: BoxDecoration(
-            color: Colors.black54,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: Colors.white30, width: 1),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: FractionallySizedBox(
-              alignment: Alignment.centerLeft,
-              widthFactor: pct,
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [barColor.withValues(alpha: 0.7), barColor],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 5),
-        Text(
-          '$pctInt%',
-          style: TextStyle(
-            color: barColor,
-            fontSize: 10.5,
-            fontWeight: FontWeight.w900,
-            fontFamily: 'monospace',
-          ),
-        ),
-        if (player.activeGodMode) ...[
-          const SizedBox(width: 5),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF59E0B),
-              borderRadius: BorderRadius.circular(3),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.bolt, color: Colors.black, size: 10),
-                Text(
-                  'GOD',
-                  style: TextStyle(
-                    color: Colors.black,
-                    fontSize: 8.5,
-                    fontWeight: FontWeight.w900,
-                    fontFamily: 'monospace',
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
   Widget _buildPlayerWebFluidRow(Spidey player) {
     final fluidInt = player.webFluid.clamp(0, 10).toInt();
     return Row(
@@ -843,61 +674,6 @@ class _StoryQuestHudState extends State<StoryQuestHud> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildActionButton({
-    required String label,
-    required String subtitle,
-    required Color color,
-    required VoidCallback? onTap,
-  }) {
-    final isEnabled = onTap != null;
-    return GestureDetector(
-      onTap: onTap,
-      child: Opacity(
-        opacity: isEnabled ? 1.0 : 0.55,
-        child: Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.white, width: 2),
-            boxShadow: const [
-              BoxShadow(color: Colors.black, offset: Offset(2, 2)),
-            ],
-          ),
-          child: Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 9.5,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 7.5,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
         ),
       ),
     );

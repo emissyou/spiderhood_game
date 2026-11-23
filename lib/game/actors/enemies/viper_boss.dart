@@ -93,6 +93,27 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
   double _flyingShootDuration = 0.0;
   int _flyingShootCount = 0;
 
+  // Chapter 5 Boss Web-Pull Grounding Mechanic
+  bool isGroundedByWeb = false;
+  double webPullGroundedTimer = 0.0;
+  double webPullCooldownTimer = 0.0;
+  double get webPullCooldown => webPullCooldownTimer;
+  bool get canBePulledDown => isFlying && !isGroundedByWeb && webPullCooldownTimer <= 0;
+
+  /// Pull the flying boss down to the dock ground using web for 3 seconds
+  bool pullDownByWeb(Spidey player) {
+    if (!canBePulledDown) return false;
+    isGroundedByWeb = true;
+    webPullGroundedTimer = 3.0; // Grounded and vulnerable for 3 seconds
+    webPullCooldownTimer = 5.0; // 5-second cooldown
+    velocity = Vector2.zero();
+    position.y = groundLevel; // Yanked down to the ground floor
+    animPose = BossAnimPose.hurt;
+    AudioManager.instance.playWebShoot();
+    AudioManager.instance.playPunch();
+    return true;
+  }
+
   /// True while the escape-wave minions have been summoned but not yet mounted in the world tree.
   /// Prevents the escape scenario from triggering for 1 frame before the new minions are visible.
   bool escapeMinionsPending = false;
@@ -422,11 +443,11 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
     final player = parent?.children.whereType<Spidey>().firstOrNull;
     final playerFeetY = player?.position.y ?? (groundLevel);
 
-    // 1 Big Minion (spawned at the exact same platform level as the player)
+    // 1 Big Minion (spawned lower around 8 as requested)
     final bigMinion = BigMinion(
-      position: Vector2((position.x - 140.0).clamp(320.0, 1850.0), playerFeetY),
+      position: Vector2((position.x - 140.0).clamp(320.0, 1850.0), playerFeetY + 8.0),
       groundLevel: playerFeetY,
-      standingOffsetY: 0.0,
+      standingOffsetY: 8.0,
       patrolRange: 180.0,
       isAggroEnabled: true,
     );
@@ -450,14 +471,14 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
   void _shootBossEnergyBlast({bool isHeavy = false, Vector2? targetPos}) {
     if (parent == null) return;
     final spawnPos = Vector2(
-      position.x + (patrolDirection * (size.x * 0.5 + 12.0)),
-      isFlying ? position.y - (size.y * 0.35) : position.y - (size.y * 0.55),
+      position.x + (patrolDirection * (size.x * 0.5 + 16.0)),
+      position.y - (size.y * 0.55),
     );
     final blast = BossEnergyBlast(
       position: spawnPos,
       direction: patrolDirection,
       targetPosition: targetPos,
-      speed: isHeavy ? 520.0 : 480.0,
+      speed: isHeavy ? 540.0 : 500.0,
       isHeavySkill: isHeavy,
     );
     parent!.add(blast);
@@ -628,44 +649,81 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
       return;
     }
 
-    // 6.5. Enhanced Flying Boss Combat AI: ONLY uses Flying Idle and Flying Moving
+    // Web Pull Cooldown
+    if (webPullCooldownTimer > 0) {
+      webPullCooldownTimer -= dt;
+    }
+
+    // 6.4. Chapter 5: Boss Grounded & Stunned by Web (Vulnerable to Spidey attacks)
+    if (isGroundedByWeb) {
+      webPullGroundedTimer -= dt;
+      // Yanked down firmly onto dock platform
+      position.y += (groundLevel - position.y) * math.min(1.0, dt * 14.0);
+      velocity = Vector2.zero();
+      animPose = BossAnimPose.hurt;
+
+      if (webPullGroundedTimer <= 0) {
+        // 3 seconds elapsed: break free and fly back up!
+        isGroundedByWeb = false;
+        velocity.y = -260.0;
+        position.y -= 10.0; // Start liftoff immediately
+        animPose = BossAnimPose.flying;
+        AudioManager.instance.playJump();
+      }
+      _updateAnimation(dt, 0.16);
+      return;
+    }
+
+    // 6.5. Enhanced Flying Boss Combat AI: Smooth, Glitch-Free Flight with Deadband
     if (isFlying) {
       if (_hurtTimer > 0) _hurtTimer -= dt;
 
       // Aerial floating sway
       _flySwayTimer += dt;
-      final targetY = flyAltitudeY + math.sin(_flySwayTimer * 2.8) * 18.0;
-      position.y += (targetY - position.y) * math.min(1.0, dt * 4.0);
+      final targetY = flyAltitudeY + math.sin(_flySwayTimer * 2.8) * 16.0;
+      position.y += (targetY - position.y) * math.min(1.0, dt * 3.5);
 
       final player = parent?.children.whereType<Spidey>().firstOrNull;
       if (player != null) {
         final dx = player.position.x - position.x;
         patrolDirection = dx >= 0 ? 1.0 : -1.0;
-
-        // Maintain aerial combat distance (~160px to ~290px)
         final dist = dx.abs();
-        if (dist > 300.0) {
-          velocity.x = patrolDirection * (chaseSpeed * 1.15) * speedFactor;
+
+        // Flying Movement with Hysteresis Deadband (140px .. 330px) to prevent flickering/glitching
+        double targetVx = 0.0;
+        if (_flyingShootDuration > 0) {
+          // Stable hover while shooting
+          targetVx = 0.0;
+          animPose = BossAnimPose.flyIdle;
+        } else if (dist > 330.0) {
+          // Fly forward towards player
+          targetVx = patrolDirection * (chaseSpeed * 1.1) * speedFactor;
           animPose = BossAnimPose.flying;
-        } else if (dist < 160.0) {
-          velocity.x = -patrolDirection * (chaseSpeed * 0.9) * speedFactor;
-          animPose = BossAnimPose.flying;
+        } else if (dist < 140.0) {
+          // Smoothly hover backward away from player (flyIdle pose retreating)
+          targetVx = -patrolDirection * (chaseSpeed * 0.75) * speedFactor;
+          animPose = BossAnimPose.flyIdle;
         } else {
-          velocity.x = 0;
+          // Stable combat hover range (~140px to ~330px)
+          targetVx = 0.0;
           animPose = BossAnimPose.flyIdle;
         }
 
+        // Smooth velocity acceleration & damping (no instant snaps)
+        velocity.x += (targetVx - velocity.x) * math.min(1.0, dt * 5.0);
         position.x += velocity.x * dt;
-        position.x = position.x.clamp(220.0, 2040.0);
+        position.x = position.x.clamp(240.0, 2040.0);
 
         // Long-distance flying shooting attacks
         _flyingShootTimer += dt;
-        if (_flyingShootTimer >= 2.2) {
+        if (_flyingShootTimer >= 2.3) {
           _flyingShootTimer = 0.0;
           _flyingShootCount++;
           final isHeavy = (_flyingShootCount % 3 == 0);
           _flyingShootDuration = 0.45;
-          _shootBossEnergyBlast(isHeavy: isHeavy, targetPos: player.position.clone());
+          // Target player's center/torso, NOT feet/ground!
+          final targetChest = player.position - Vector2(0, player.size.y * 0.55);
+          _shootBossEnergyBlast(isHeavy: isHeavy, targetPos: targetChest);
         }
       } else {
         velocity.x = 0;
@@ -676,8 +734,7 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
         _flyingShootDuration -= dt;
       }
 
-      // Flying frame timing: 0.14s for flying moving, 0.18s for flying idle
-      final frameDuration = (animPose == BossAnimPose.flying || velocity.x.abs() > 10.0) ? 0.14 : 0.18;
+      final frameDuration = (animPose == BossAnimPose.flying && velocity.x.abs() > 20.0) ? 0.14 : 0.18;
       _updateAnimation(dt, frameDuration);
       return;
     }
@@ -956,25 +1013,53 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
 
     // Render Enhanced Flying Boss sprites when airborne: ONLY flying idle or flying moving
     if (isFlying) {
-      if ((animPose == BossAnimPose.flying || velocity.x.abs() > 10.0) && _flyingSprites.isNotEmpty) {
+      if (isGroundedByWeb) {
+        // Grounded by web pull: show vulnerable hurt pose pinned by web
+        if (_hurtSprite != null) {
+          final scale = size.y / _hurtData.scaleRefH;
+          _hurtSprite!.render(
+            canvas,
+            position: Vector2(-_hurtData.centerX * scale, -_hurtData.feetY * scale),
+            size: Vector2(_hurtData.imgW * scale, _hurtData.imgH * scale),
+          );
+        } else if (_flyIdleSprites.isNotEmpty) {
+          final scale = size.y / 192.0;
+          _flyIdleSprites[0].render(
+            canvas,
+            position: Vector2(-_flyIdleData[0].imgW * scale * 0.5, -size.y * 0.5 - (_flyIdleData[0].imgH * scale * 0.5)),
+            size: Vector2(_flyIdleData[0].imgW * scale, _flyIdleData[0].imgH * scale),
+          );
+        }
+
+        // Tangled web overlay lines across the grounded boss
+        _renderWebEntanglement(canvas);
+        canvas.restore();
+        return;
+      }
+
+      if ((animPose == BossAnimPose.flying || velocity.x.abs() > 25.0) && _flyingSprites.isNotEmpty) {
         // 1. Flying Moving Animation (story/enemy/boss/enchance_boss/flying/1.png, 2.png)
         final idx = _animIndex % _flyingSprites.length;
         final data = idx < _flyingData.length ? _flyingData[idx] : _flyingData[0];
         final scale = size.y / data.scaleRefH;
+        final drawW = data.imgW * scale;
+        final drawH = data.imgH * scale;
         _flyingSprites[idx].render(
           canvas,
-          position: Vector2(-data.centerX * scale, -data.feetY * scale),
-          size: Vector2(data.imgW * scale, data.imgH * scale),
+          position: Vector2(-drawW * 0.5, -size.y * 0.5 - (drawH * 0.5)),
+          size: Vector2(drawW, drawH),
         );
       } else if (_flyIdleSprites.isNotEmpty) {
         // 2. Flying Idle Animation (story/enemy/boss/enchance_boss/fly_idle/1.png, 2.png, 3.png)
         final idx = _animIndex % _flyIdleSprites.length;
         final data = idx < _flyIdleData.length ? _flyIdleData[idx] : _flyIdleData[0];
         final scale = size.y / data.scaleRefH;
+        final drawW = data.imgW * scale;
+        final drawH = data.imgH * scale;
         _flyIdleSprites[idx].render(
           canvas,
-          position: Vector2(-data.centerX * scale, -data.feetY * scale),
-          size: Vector2(data.imgW * scale, data.imgH * scale),
+          position: Vector2(-drawW * 0.5, -size.y * 0.5 - (drawH * 0.5)),
+          size: Vector2(drawW, drawH),
         );
       }
 
@@ -1114,5 +1199,22 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
         canvas.drawRRect(RRect.fromRectAndRadius(fillRect, const Radius.circular(1)), fillPaint);
       }
     }
+  }
+
+  static final Paint _webStrandPaint = Paint()
+    ..color = Colors.white.withValues(alpha: 0.90)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2.0;
+
+  void _renderWebEntanglement(Canvas canvas) {
+    final w = size.x * 0.85;
+    final h = size.y * 0.75;
+    final top = -size.y * 0.85;
+    // Criss-cross tangled web lines binding the grounded boss
+    canvas.drawLine(Offset(-w, top), Offset(w, top + h), _webStrandPaint);
+    canvas.drawLine(Offset(w, top), Offset(-w, top + h), _webStrandPaint);
+    canvas.drawLine(Offset(-w * 0.8, top + h * 0.25), Offset(w * 0.8, top + h * 0.75), _webStrandPaint);
+    canvas.drawLine(Offset(w * 0.8, top + h * 0.25), Offset(-w * 0.8, top + h * 0.75), _webStrandPaint);
+    canvas.drawLine(Offset(-w, top + h * 0.5), Offset(w, top + h * 0.5), _webStrandPaint);
   }
 }

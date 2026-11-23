@@ -1303,6 +1303,18 @@ class HarborGame extends FlameGame
     final worldPoint = camera.globalToLocal(event.localPosition);
     lastPointerWorldPosition = worldPoint;
 
+    // Chapter 5: When tapping/holding the flying boss, web pulls him to the ground for 3s (5s cooldown)
+    if (isFinalBossShowdown && boss.canBePulledDown) {
+      final bossCenter = Vector2(boss.position.x, boss.position.y - boss.size.y * 0.5);
+      if ((worldPoint - bossCenter).length < 120.0) {
+        final pulled = boss.pullDownByWeb(player);
+        if (pulled) {
+          player.shootWeb(bossCenter);
+          return;
+        }
+      }
+    }
+
     // Attach swing hold wherever mouse or screen was clicked
     if (player.state == SpideyState.swinging) {
       player.releaseWeb(withBoost: true);
@@ -1344,6 +1356,20 @@ class HarborGame extends FlameGame
     if (player.state == SpideyState.swinging) {
       player.releaseWeb(withBoost: true);
     }
+
+    // Chapter 5: When pressing swing near flying boss, web pulls him to the ground for 3s
+    if (isFinalBossShowdown && boss.canBePulledDown) {
+      final bossCenter = Vector2(boss.position.x, boss.position.y - boss.size.y * 0.5);
+      final dist = (player.position - boss.position).length;
+      if (dist < 520.0) {
+        final pulled = boss.pullDownByWeb(player);
+        if (pulled) {
+          player.shootWeb(bossCenter);
+          return;
+        }
+      }
+    }
+
     _attachSwingAnchorOrPointed();
   }
 
