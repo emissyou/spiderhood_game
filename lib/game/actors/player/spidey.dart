@@ -142,6 +142,21 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
     ..style = PaintingStyle.stroke
     ..strokeWidth = 1.4;
   static final Paint _fallbackLogoPaint = Paint()..color = Colors.black;
+
+  // Overhead health bar paints for player character
+  static final Paint _overheadHpBgPaint = Paint()..color = const Color(0xFF0F172A);
+  static final Paint _overheadHpBorderPaint = Paint()
+    ..color = const Color(0xFF334155)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 0.9;
+  static final Paint _overheadHpGreenPaint = Paint()..color = const Color(0xFF22C55E);
+  static final Paint _overheadHpAmberPaint = Paint()..color = const Color(0xFFFBBF24);
+  static final Paint _overheadHpRedPaint = Paint()..color = const Color(0xFFEF4444);
+  static final Paint _overheadHpGodPaint = Paint()..color = const Color(0xFFFFD700);
+  static final Paint _overheadShieldBorderPaint = Paint()
+    ..color = const Color(0xFF00E5FF)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.3;
   double swingAngle = 0.0;
   double angularVelocity = 0.0;
   double _moveInput = 0.0;
@@ -1350,6 +1365,77 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
     if (!isFacingRight) {
       canvas.restore();
     }
+
+    // Overhead Player Health Bar directly at the top of Spidey's head
+    if (!isDefeated) {
+      _renderOverheadHealthBar(canvas);
+    }
+  }
+
+  /// Renders a stylized overhead health bar directly at the top of the player character's head
+  void _renderOverheadHealthBar(Canvas canvas) {
+    if (health <= 0) return;
+
+    const barW = 38.0;
+    const barH = 5.0;
+    final barY = -size.y - 10.0;
+    final pct = (health / effectiveMaxHealth).clamp(0.0, 1.0);
+
+    // 1. Dark container background
+    final bgRect = Rect.fromCenter(
+      center: Offset(0, barY),
+      width: barW,
+      height: barH,
+    );
+    canvas.drawRRect(RRect.fromRectAndRadius(bgRect, const Radius.circular(2.0)), _overheadHpBgPaint);
+    canvas.drawRRect(RRect.fromRectAndRadius(bgRect, const Radius.circular(2.0)), _overheadHpBorderPaint);
+
+    // 2. Health fill
+    if (activeGodMode || pct > 0) {
+      final fillPaint = activeGodMode
+          ? _overheadHpGodPaint
+          : (pct > 0.5
+              ? _overheadHpGreenPaint
+              : (pct > 0.25 ? _overheadHpAmberPaint : _overheadHpRedPaint));
+      final fillWidth = activeGodMode ? (barW - 2.0) : ((barW - 2.0) * pct);
+      final fillRect = Rect.fromLTWH(
+        -barW * 0.5 + 1.0,
+        barY - (barH * 0.5) + 1.0,
+        fillWidth,
+        barH - 2.0,
+      );
+      canvas.drawRRect(RRect.fromRectAndRadius(fillRect, const Radius.circular(1.0)), fillPaint);
+    }
+
+    // 3. Shield indicator outline
+    if (shieldTimer > 0) {
+      final shieldRect = Rect.fromCenter(
+        center: Offset(0, barY),
+        width: barW + 2.0,
+        height: barH + 2.0,
+      );
+      canvas.drawRRect(RRect.fromRectAndRadius(shieldRect, const Radius.circular(3.0)), _overheadShieldBorderPaint);
+    }
+
+    // 4. Percentage text directly above the bar
+    final percentInt = activeGodMode ? 'GOD' : '${(pct * 100).toInt()}%';
+    final textSpan = TextSpan(
+      text: shieldTimer > 0 ? '$percentInt 🛡' : percentInt,
+      style: TextStyle(
+        color: shieldTimer > 0 ? const Color(0xFF00E5FF) : Colors.white,
+        fontSize: 6.5,
+        fontWeight: FontWeight.w900,
+        fontFamily: 'monospace',
+        shadows: const [
+          Shadow(color: Colors.black, blurRadius: 2, offset: Offset(1, 1)),
+        ],
+      ),
+    );
+    final tp = TextPainter(
+      text: textSpan,
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset(-tp.width / 2, barY - (barH * 0.5) - tp.height - 1.0));
   }
 
   /// Stylized Cel-Shaded Cartoon Spidey procedural fallback

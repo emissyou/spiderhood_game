@@ -161,5 +161,51 @@ void main() {
       final updatedHealCount = game.world.children.whereType<PickupDrop>().where((d) => d.type == DropType.heal).length;
       expect(updatedHealCount, equals(initialHealCount + 1));
     });
+
+    test('When flying, boss only uses flyIdle and flying moving animations, and Big Minion is on exact player level', () {
+      final arena = Component();
+      final spidey = Spidey(position: Vector2(500, 631));
+      final boss = ViperBoss(
+        position: Vector2(700, 631),
+        groundLevel: 631.0,
+        initialBossState: BossState.combat,
+        escapesAtLowHealth: false,
+        canEvolveToFlying: true,
+        isAggroEnabled: true,
+      );
+      arena.add(spidey);
+      arena.add(boss);
+
+      boss.evolveToFlyingBoss();
+      expect(boss.isFlying, isTrue);
+      expect(boss.animPose, equals(BossAnimPose.flyIdle));
+
+      // Check Big Minion & Guard spawned on exact player level
+      final bigMinion = arena.children.whereType<BigMinion>().firstOrNull;
+      final normalGuard = arena.children.whereType<ViperGuard>().firstOrNull;
+      expect(bigMinion, isNotNull);
+      expect(bigMinion!.position.y, equals(spidey.position.y));
+      expect(bigMinion.standingOffsetY, equals(0.0));
+      expect(normalGuard, isNotNull);
+      expect(normalGuard!.position.y, equals(spidey.position.y));
+
+      // Far away distance -> boss moves towards player -> uses flying moving animation
+      spidey.position.x = 200.0;
+      boss.position.x = 700.0; // dist = 500 > 300
+      boss.update(0.1);
+      expect(boss.animPose, equals(BossAnimPose.flying));
+
+      // Close distance -> boss maintains distance -> uses flying idle animation
+      spidey.position.x = 500.0;
+      boss.position.x = 700.0; // dist = 200 (between 160 and 300)
+      boss.update(0.1);
+      expect(boss.animPose, equals(BossAnimPose.flyIdle));
+
+      // Taking damage while flying must NOT change animation to ground hurt or ground idle
+      boss.takeDamage(10);
+      expect(boss.isFlying, isTrue);
+      expect(boss.animPose, isNot(equals(BossAnimPose.hurt)));
+      expect(boss.animPose, isNot(equals(BossAnimPose.idle)));
+    });
   });
 }

@@ -336,9 +336,10 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
     }
 
     health -= actualDamage;
-    // Poise/hyper-armor: If boss is currently punching, kicking, or casting skill,
+    // Poise/hyper-armor: If boss is currently punching, kicking, casting skill, or flying,
     // do not interrupt the attack with hurt flinch! Boss attacks through damage.
-    if (animPose != BossAnimPose.punching &&
+    if (!isFlying &&
+        animPose != BossAnimPose.punching &&
         animPose != BossAnimPose.kicking &&
         animPose != BossAnimPose.skill) {
       _hurtTimer = 0.16;
@@ -418,24 +419,29 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
     if (parent == null) return;
     AudioManager.instance.playJump();
 
-    // 1 Big Minion
+    final player = parent?.children.whereType<Spidey>().firstOrNull;
+    final playerFeetY = player?.position.y ?? (groundLevel);
+
+    // 1 Big Minion (spawned at the exact same platform level as the player)
     final bigMinion = BigMinion(
-      position: Vector2((position.x - 140.0).clamp(320.0, 1850.0), groundLevel),
-      groundLevel: groundLevel,
-      standingOffsetY: standingOffsetY,
+      position: Vector2((position.x - 140.0).clamp(320.0, 1850.0), playerFeetY),
+      groundLevel: playerFeetY,
+      standingOffsetY: 0.0,
       patrolRange: 180.0,
       isAggroEnabled: true,
     );
+    bigMinion.currentPlatform = player?.currentPlatform;
     parent!.add(bigMinion);
 
-    // 1 Normal Minion (ViperGuard)
+    // 1 Normal Minion (ViperGuard) (spawned at the exact same platform level as the player)
     final normalGuard = ViperGuard(
-      position: Vector2((position.x + 140.0).clamp(320.0, 1850.0), groundLevel),
-      groundLevel: groundLevel,
-      standingOffsetY: standingOffsetY,
+      position: Vector2((position.x + 140.0).clamp(320.0, 1850.0), playerFeetY),
+      groundLevel: playerFeetY,
+      standingOffsetY: 0.0,
       size: Vector2(28, 50),
       patrolRange: 180.0,
     );
+    normalGuard.currentPlatform = player?.currentPlatform;
     normalGuard.isFrozen = false;
     parent!.add(normalGuard);
   }
@@ -622,7 +628,7 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
       return;
     }
 
-    // 6.5. Enhanced Flying Boss Combat AI
+    // 6.5. Enhanced Flying Boss Combat AI: ONLY uses Flying Idle and Flying Moving
     if (isFlying) {
       if (_hurtTimer > 0) _hurtTimer -= dt;
 
@@ -630,15 +636,6 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
       _flySwayTimer += dt;
       final targetY = flyAltitudeY + math.sin(_flySwayTimer * 2.8) * 18.0;
       position.y += (targetY - position.y) * math.min(1.0, dt * 4.0);
-
-      // Handle shooting duration pose
-      if (_flyingShootDuration > 0) {
-        _flyingShootDuration -= dt;
-        animPose = BossAnimPose.flyShoot;
-        velocity.x = 0;
-        _updateAnimation(dt, 0.12);
-        return;
-      }
 
       final player = parent?.children.whereType<Spidey>().firstOrNull;
       if (player != null) {
@@ -668,14 +665,20 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
           _flyingShootCount++;
           final isHeavy = (_flyingShootCount % 3 == 0);
           _flyingShootDuration = 0.45;
-          animPose = BossAnimPose.flyShoot;
           _shootBossEnergyBlast(isHeavy: isHeavy, targetPos: player.position.clone());
         }
       } else {
+        velocity.x = 0;
         animPose = BossAnimPose.flyIdle;
       }
 
-      _updateAnimation(dt, 0.14);
+      if (_flyingShootDuration > 0) {
+        _flyingShootDuration -= dt;
+      }
+
+      // Flying frame timing: 0.14s for flying moving, 0.18s for flying idle
+      final frameDuration = (animPose == BossAnimPose.flying || velocity.x.abs() > 10.0) ? 0.14 : 0.18;
+      _updateAnimation(dt, frameDuration);
       return;
     }
 
@@ -951,20 +954,32 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
 
     bool spriteRendered = false;
 
-    // Render Enhanced Flying Boss sprites when airborne
+    // Render Enhanced Flying Boss sprites when airborne: ONLY flying idle or flying moving
     if (isFlying) {
-      if ((animPose == BossAnimPose.flyShoot || animPose == BossAnimPose.skill) && _flyingSprites.isNotEmpty) {
-        final sprite = _flyingSprites.length > 1 ? _flyingSprites[1] : _flyingSprites[0];
-        final data = _flyingData.length > 1 ? _flyingData[1] : _flyingData[0];
+      if ((animPose == BossAnimPose.flying || velocity.x.abs() > 10.0) && _flyingSprites.isNotEmpty) {
+        // 1. Flying Moving Animation (story/enemy/boss/enchance_boss/flying/1.png, 2.png)
+        final idx = _animIndex % _flyingSprites.length;
+        final data = idx < _flyingData.length ? _flyingData[idx] : _flyingData[0];
         final scale = size.y / data.scaleRefH;
-        sprite.render(
+        _flyingSprites[idx].render(
           canvas,
           position: Vector2(-data.centerX * scale, -data.feetY * scale),
           size: Vector2(data.imgW * scale, data.imgH * scale),
         );
-        spriteRendered = true;
+      } else if (_flyIdleSprites.isNotEmpty) {
+        // 2. Flying Idle Animation (story/enemy/boss/enchance_boss/fly_idle/1.png, 2.png, 3.png)
+        final idx = _animIndex % _flyIdleSprites.length;
+        final data = idx < _flyIdleData.length ? _flyIdleData[idx] : _flyIdleData[0];
+        final scale = size.y / data.scaleRefH;
+        _flyIdleSprites[idx].render(
+          canvas,
+          position: Vector2(-data.centerX * scale, -data.feetY * scale),
+          size: Vector2(data.imgW * scale, data.imgH * scale),
+        );
+      }
 
-        // Render shooting muzzle flare / blast effect asset in front of flying boss
+      // If active shoot effect is firing, overlay attack blast/muzzle flare
+      if (_flyingShootDuration > 0) {
         final muzzleSprite = (_flyingShootCount % 3 == 0) ? _skill2Sprite : _attackEffectSprite;
         if (muzzleSprite != null) {
           final fxW = size.x * 0.9;
@@ -975,27 +990,11 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
             size: Vector2(fxW, fxH),
           );
         }
-      } else if (animPose == BossAnimPose.flying && _flyingSprites.isNotEmpty) {
-        final idx = _animIndex % _flyingSprites.length;
-        final data = idx < _flyingData.length ? _flyingData[idx] : _flyingData[0];
-        final scale = size.y / data.scaleRefH;
-        _flyingSprites[idx].render(
-          canvas,
-          position: Vector2(-data.centerX * scale, -data.feetY * scale),
-          size: Vector2(data.imgW * scale, data.imgH * scale),
-        );
-        spriteRendered = true;
-      } else if (_flyIdleSprites.isNotEmpty) {
-        final idx = _animIndex % _flyIdleSprites.length;
-        final data = idx < _flyIdleData.length ? _flyIdleData[idx] : _flyIdleData[0];
-        final scale = size.y / data.scaleRefH;
-        _flyIdleSprites[idx].render(
-          canvas,
-          position: Vector2(-data.centerX * scale, -data.feetY * scale),
-          size: Vector2(data.imgW * scale, data.imgH * scale),
-        );
-        spriteRendered = true;
       }
+
+      // Strictly return: NEVER fall back to ground idle, running, hurt, or punch sprites while airborne!
+      canvas.restore();
+      return;
     }
 
     if (!spriteRendered && animPose == BossAnimPose.defeated && _defeatedSprite != null) {

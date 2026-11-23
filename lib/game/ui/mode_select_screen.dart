@@ -523,16 +523,6 @@ class _ModeSelectScreenState extends State<ModeSelectScreen> {
                               extraWidget: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  PixelButton(
-                                    text: 'CHOOSE PART (1, 2, OR 3) ❖',
-                                    color: const Color(0xFF38BDF8),
-                                    textColor: Colors.black,
-                                    fontSize: 9.0,
-                                    isFullWidth: true,
-                                    padding: const EdgeInsets.symmetric(vertical: 4),
-                                    onPressed: () => _showStoryOptionsDialog(context),
-                                  ),
-                                  const SizedBox(height: 4),
                                   Row(
                                     children: [
                                       for (int p = 1; p <= 5; p++) ...[
@@ -551,24 +541,42 @@ class _ModeSelectScreenState extends State<ModeSelectScreen> {
                                     ],
                                   ),
                                   const SizedBox(height: 4),
-                                  PixelButton(
-                                    text: 'RESTART STORY ↺',
-                                    color: const Color(0xFFEF4444),
-                                    textColor: Colors.white,
-                                    fontSize: 8.5,
-                                    isFullWidth: true,
-                                    padding: const EdgeInsets.symmetric(vertical: 4),
-                                    onPressed: () async {
-                                      AudioManager.instance.resumeBgmIfSuspended();
-                                      await StoryProgressService.instance.resetStory();
-                                      if (context.mounted) {
-                                        Navigator.of(context).pushReplacement(
-                                          MaterialPageRoute(
-                                            builder: (_) => const StoryIntroScreen(),
-                                          ),
-                                        );
-                                      }
-                                    },
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        flex: 5,
+                                        child: PixelButton(
+                                          text: 'CHOOSE PART (1, 2, OR 3) ❖',
+                                          color: const Color(0xFF38BDF8),
+                                          textColor: Colors.black,
+                                          fontSize: 8.0,
+                                          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                                          onPressed: () => _showStoryOptionsDialog(context),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        flex: 4,
+                                        child: PixelButton(
+                                          text: 'RESTART STORY ↺',
+                                          color: const Color(0xFFEF4444),
+                                          textColor: Colors.white,
+                                          fontSize: 8.0,
+                                          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                                          onPressed: () async {
+                                            AudioManager.instance.resumeBgmIfSuspended();
+                                            await StoryProgressService.instance.resetStory();
+                                            if (context.mounted) {
+                                              Navigator.of(context).pushReplacement(
+                                                MaterialPageRoute(
+                                                  builder: (_) => const StoryIntroScreen(),
+                                                ),
+                                              );
+                                            }
+                                          },
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -603,21 +611,6 @@ class _ModeSelectScreenState extends State<ModeSelectScreen> {
                               extraWidget: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  PixelButton(
-                                    text: 'SELECT SURVIVAL STAGE ❖',
-                                    color: PixelColors.green,
-                                    textColor: Colors.black,
-                                    fontSize: 9.0,
-                                    isFullWidth: true,
-                                    padding: const EdgeInsets.symmetric(vertical: 4),
-                                    onPressed: () {
-                                      AudioManager.instance.resumeBgmIfSuspended();
-                                      Navigator.of(context).pushReplacement(
-                                        MaterialPageRoute(builder: (_) => const SurvivalLevelScreen()),
-                                      );
-                                    },
-                                  ),
-                                  const SizedBox(height: 4),
                                   Row(
                                     children: [
                                       Expanded(
@@ -670,19 +663,40 @@ class _ModeSelectScreenState extends State<ModeSelectScreen> {
                                     ],
                                   ),
                                   const SizedBox(height: 4),
-                                  PixelButton(
-                                    text: 'SURVIVAL LEADERBOARD ★',
-                                    color: const Color(0xFF1E293B),
-                                    textColor: const Color(0xFF38BDF8),
-                                    fontSize: 8.5,
-                                    isFullWidth: true,
-                                    padding: const EdgeInsets.symmetric(vertical: 4),
-                                    onPressed: () {
-                                      AudioManager.instance.resumeBgmIfSuspended();
-                                      Navigator.of(context).pushReplacement(
-                                        MaterialPageRoute(builder: (_) => const SurvivalLevelScreen()),
-                                      );
-                                    },
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: PixelButton(
+                                          text: 'SELECT STAGES ❖',
+                                          color: PixelColors.green,
+                                          textColor: Colors.black,
+                                          fontSize: 8.0,
+                                          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                                          onPressed: () {
+                                            AudioManager.instance.resumeBgmIfSuspended();
+                                            Navigator.of(context).pushReplacement(
+                                              MaterialPageRoute(builder: (_) => const SurvivalLevelScreen()),
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: PixelButton(
+                                          text: 'LEADERBOARD ★',
+                                          color: const Color(0xFF1E293B),
+                                          textColor: const Color(0xFF38BDF8),
+                                          fontSize: 8.0,
+                                          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                                          onPressed: () {
+                                            AudioManager.instance.resumeBgmIfSuspended();
+                                            Navigator.of(context).pushReplacement(
+                                              MaterialPageRoute(builder: (_) => const SurvivalLevelScreen()),
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -740,15 +754,15 @@ class _ModeSelectScreenState extends State<ModeSelectScreen> {
     return PixelContainer(
       backgroundColor: const Color(0xFF161A2B),
       borderColor: accentColor,
-      borderWidth: 2.5,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      borderWidth: 2.0,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Icon(icon, color: accentColor, size: 22),
+              Icon(icon, color: accentColor, size: 20),
               PixelBadge(
                 text: badgeText,
                 color: badgeColor,
@@ -756,54 +770,54 @@ class _ModeSelectScreenState extends State<ModeSelectScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 5),
           Text(
             title,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 17,
+              fontSize: 15,
               fontWeight: FontWeight.w900,
               fontFamily: 'monospace',
-              letterSpacing: 1.2,
+              letterSpacing: 1.1,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
             description,
             style: const TextStyle(
               color: Colors.white70,
-              fontSize: 10,
+              fontSize: 9.5,
               fontFamily: 'monospace',
-              height: 1.3,
+              height: 1.25,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 5),
           ...features.map(
             (f) => Padding(
-              padding: const EdgeInsets.only(bottom: 3),
+              padding: const EdgeInsets.only(bottom: 2),
               child: Text(
                 f,
                 style: TextStyle(
                   color: accentColor,
-                  fontSize: 9.5,
+                  fontSize: 8.5,
                   fontWeight: FontWeight.bold,
                   fontFamily: 'monospace',
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           PixelButton(
             text: buttonText,
             color: buttonColor,
             textColor: buttonTextColor,
             isFullWidth: true,
-            fontSize: 11.5,
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            fontSize: 10.5,
+            padding: const EdgeInsets.symmetric(vertical: 5),
             onPressed: onPressed,
           ),
           if (extraWidget != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
             extraWidget,
           ],
         ],
