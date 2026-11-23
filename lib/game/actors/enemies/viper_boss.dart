@@ -541,7 +541,9 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
             return;
           }
 
-          patrolDirection = dx >= 0 ? 1.0 : -1.0;
+          if (dx.abs() >= 14.0) {
+            patrolDirection = dx > 0 ? 1.0 : -1.0;
+          }
 
         // In close range (< 46px horizontal, < 30px vertical): Attack!
         // Even when taking damage, the boss still attacks when off cooldown!

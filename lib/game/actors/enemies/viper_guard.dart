@@ -372,7 +372,9 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
         } else if (!warehouse.isEntranceCutscene &&
             (warehouse.hasPlayerEngaged || warehouse.boss.hasTriggeredEscape || dx.abs() < 600.0)) {
           chasingPlayer = true;
-          patrolDirection = dx >= 0 ? 1.0 : -1.0;
+          if (dx.abs() >= 14.0) {
+            patrolDirection = dx > 0 ? 1.0 : -1.0;
+          }
 
           // If in close attack range (< 44px horizontally and < 28px vertically): Attack!
           if (dx.abs() < 44.0 && dy.abs() < 28.0) {
@@ -386,6 +388,8 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
               AudioManager.instance.playPunch();
               player.takeDamage(1); // Solid hit on player
               return;
+            } else {
+              state = MinionState.idle;
             }
           } else {
             // Move towards player
@@ -430,7 +434,9 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
         final maxAllowedDy = isMultiFloor ? 65.0 : 140.0;
         if (dx.abs() < 480.0 && dy.abs() < maxAllowedDy) {
           chasingPlayer = true;
-          patrolDirection = dx >= 0 ? 1.0 : -1.0;
+          if (dx.abs() >= 14.0) {
+            patrolDirection = dx > 0 ? 1.0 : -1.0;
+          }
 
           // If in close attack range: punch or kick Spidey!
           if (dx.abs() < 46.0 && dy.abs() < 32.0) {
@@ -444,6 +450,8 @@ class ViperGuard extends PositionComponent with CollisionCallbacks, HasGameRefer
               AudioManager.instance.playPunch();
               player.takeDamage(1);
               return;
+            } else {
+              state = MinionState.idle;
             }
           } else {
             // Keep guard safely on its rooftop platform without falling into pit (on multi-floor, allow pursuit along catwalks)

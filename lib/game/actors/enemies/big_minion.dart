@@ -234,11 +234,20 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
 
         // Check if Spidey is on same floor level (within 65px Y)
         if (dy <= 65.0 && dist < 420.0) {
-          patrolDirection = dx >= 0 ? 1.0 : -1.0;
+          // Deadzone to prevent glitching / rapid left-right flipping when close
+          if (dx.abs() >= 14.0) {
+            patrolDirection = dx > 0 ? 1.0 : -1.0;
+          }
 
-          if (dist < 48.0 && _attackCooldown <= 0) {
-            _startPunch(targetSpidey);
-          } else if (dist < 110.0 && dist > 50.0 && _skillCooldown <= 0) {
+          if (dist <= 52.0) {
+            if (_attackCooldown <= 0) {
+              _startPunch(targetSpidey);
+            } else {
+              // Within melee range but on cooldown: hold ground firmly, do not walk through Spidey
+              velocity.x = 0;
+              state = BigMinionState.idle;
+            }
+          } else if (dist <= 110.0 && dist > 50.0 && _skillCooldown <= 0) {
             _startSkill(targetSpidey);
           } else {
             state = BigMinionState.walking;
@@ -257,13 +266,13 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
       _attackTimer += dt;
       velocity.x = 0;
       if (_attackTimer >= 0.26) {
-        state = BigMinionState.walking;
+        state = BigMinionState.idle;
       }
     } else if (state == BigMinionState.skill) {
       _attackTimer += dt;
       velocity.x = 0;
       if (_attackTimer >= 0.38) {
-        state = BigMinionState.walking;
+        state = BigMinionState.idle;
       }
     }
 
@@ -454,8 +463,8 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
     super.render(canvas);
 
     canvas.save();
-    // Offset downwards (+14.0px) so heavy combat boots plant firmly on the floor surface alongside Spidey and guards
-    canvas.translate(0, 14.0);
+    // Offset downwards (+20.0px, moved down around 6px further) so heavy combat boots plant firmly on the floor surface
+    canvas.translate(0, 20.0);
 
     // Flip sprite horizontally when facing left
     final facingRight = patrolDirection > 0;
@@ -522,8 +531,6 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
       );
     }
 
-    canvas.restore();
-
     // Health bar above head
     if (!isDefeated && health < maxHp) {
       final barW = size.x * 1.25;
@@ -536,5 +543,7 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
       canvas.drawRect(Rect.fromLTWH(barX, barY, barW * pct, barH), _hpFill);
       canvas.drawRect(Rect.fromLTWH(barX, barY, barW, barH), _hpBorder);
     }
+
+    canvas.restore();
   }
 }
