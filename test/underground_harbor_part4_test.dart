@@ -862,6 +862,53 @@ void main() {
       expect(game.player.position.y, equals(UndergroundHarborGame.floor3LowerTierY + UndergroundHarborGame.characterStandingOffsetY));
       expect(game.player.position.y, isNot(closeTo(215.0, 20.0)));
       expect(game.player.currentPlatform?.label, equals('FLOOR 3 LOWER'));
+      expect(game.lowestFloorReached, equals(3)); // Stays on Floor 3!
+    });
+
+    test('Ladder 3 allows two-way climbing: jump moves UP to Floor 3 Upper, drop moves DOWN to Floor 3 Lower', () async {
+      final game = UndergroundHarborGame();
+      game.onGameResize(Vector2(800, 600));
+      await game.onLoad();
+
+      // 1. Spidey at bottom of Ladder 3 on FLOOR 3 LOWER (X = 1832, Y = 375.0)
+      game.player.position.setValues(1832.0, UndergroundHarborGame.floor3LowerTierY + UndergroundHarborGame.characterStandingOffsetY);
+      game.player.isGrounded = true;
+      game.player.currentPlatform = game.platforms.firstWhere((p) => p.label == 'FLOOR 3 LOWER');
+      game.update(0.016);
+
+      // Press jump / up: Spidey climbs UP Ladder 3 to FLOOR 3 UPPER!
+      game.jump();
+      expect(game.player.position.y, equals(UndergroundHarborGame.floor3TopY + UndergroundHarborGame.characterStandingOffsetY));
+      expect(game.player.currentPlatform?.label, equals('FLOOR 3 UPPER'));
+      expect(game.player.isGrounded, isTrue);
+
+      // 2. Press drop down: Spidey descends DOWN Ladder 3 to FLOOR 3 LOWER!
+      game.dropDownPlatform();
+      expect(game.player.position.y, equals(UndergroundHarborGame.floor3LowerTierY + UndergroundHarborGame.characterStandingOffsetY));
+      expect(game.player.currentPlatform?.label, equals('FLOOR 3 LOWER'));
+      expect(game.player.isGrounded, isTrue);
+    });
+
+    test('Jumping on FLOOR 3 LOWER moves upward into the air and does not drop below or trigger Floor 2 ceiling', () async {
+      final game = UndergroundHarborGame();
+      game.onGameResize(Vector2(800, 600));
+      await game.onLoad();
+
+      // Spidey stands on FLOOR 3 LOWER away from ladder (X = 1950, Y = 375.0)
+      game.player.position.setValues(1950.0, UndergroundHarborGame.floor3LowerTierY + UndergroundHarborGame.characterStandingOffsetY);
+      game.player.isGrounded = true;
+      game.player.currentPlatform = game.platforms.firstWhere((p) => p.label == 'FLOOR 3 LOWER');
+      game.update(0.016);
+
+      // Jump
+      game.jump();
+      expect(game.player.velocity.y, lessThan(0.0)); // Negative Y velocity = Upward jump!
+
+      // Update physics for multiple frames: Spidey rises UP into the air
+      game.update(0.05);
+      expect(game.player.position.y, lessThan(UndergroundHarborGame.floor3LowerTierY + UndergroundHarborGame.characterStandingOffsetY));
+      expect(game.player.velocity.y, lessThan(0.0));
+      expect(game.lowestFloorReached, equals(3)); // Still Floor 3, not glitched to Floor 2!
     });
 
     test('Enemies do not sink into platforms when attacked', () async {

@@ -846,14 +846,14 @@ class UndergroundHarborGame extends FlameGame
     defeatedEnemies++;
 
     // Guide Spidey down to Floor 2 once Floor 3 enemies are defeated
-    if (areFloor3EnemiesDefeated && !ladder2Guide.isGuideActive && player.position.y <= 380.0) {
+    if (areFloor3EnemiesDefeated && !ladder2Guide.isGuideActive && player.position.y <= 400.0) {
       ladder2Guide.show('FLOOR 2 LADDER ⬇');
       showMissionNotice('FLOOR 3 CLEARED! PROCEED TO LADDER ⬇');
       AudioManager.instance.playWebShoot();
     }
 
     // Guide Spidey down to Floor 1 once Floor 2 enemies are defeated
-    if (areFloor2EnemiesDefeated && !ladder1Guide.isGuideActive && player.position.y > 380.0 && player.position.y <= 560.0) {
+    if (areFloor2EnemiesDefeated && !ladder1Guide.isGuideActive && player.position.y > 400.0 && player.position.y <= 580.0) {
       ladder1Guide.show('FLOOR 1 LADDER ⬇');
       showMissionNotice('FLOOR 2 CLEARED! PROCEED TO LADDER ⬇');
       AudioManager.instance.playWebShoot();
@@ -885,9 +885,9 @@ class UndergroundHarborGame extends FlameGame
     super.update(dt);
 
     // Track floor progression (strictly one-way facility descent)
-    if (player.position.y > 550.0) {
+    if (player.position.y > 580.0) {
       lowestFloorReached = 1;
-    } else if (player.position.y > 380.0) {
+    } else if (player.position.y >= 440.0) {
       if (lowestFloorReached > 2) lowestFloorReached = 2;
     }
 
@@ -940,9 +940,9 @@ class UndergroundHarborGame extends FlameGame
     }
 
     // Track floor progression (strictly one-way facility descent)
-    if (player.position.y > 550.0) {
+    if (player.position.y > 580.0) {
       lowestFloorReached = 1;
-    } else if (player.position.y > 380.0) {
+    } else if (player.position.y >= 440.0) {
       if (lowestFloorReached > 2) lowestFloorReached = 2;
     }
 
@@ -978,8 +978,8 @@ class UndergroundHarborGame extends FlameGame
       }
     } else if (lowestFloorReached == 2) {
       // Floor 2 ceiling: Spidey can never swing or jump up into Floor 3
-      if (playerFeet < 375.0) {
-        player.position.y = 375.0;
+      if (playerFeet < 420.0) {
+        player.position.y = 420.0;
         if (player.velocity.y < 0) player.velocity.y = 0;
         if (player.state == SpideyState.swinging) {
           player.releaseWeb();
@@ -993,7 +993,7 @@ class UndergroundHarborGame extends FlameGame
         // Floor containment: on Floor 1, only land on Floor 1 platform
         if (lowestFloorReached == 1 && plat.isElevated) continue;
         // Floor containment: on Floor 2, only land on Floor 2 platforms
-        if (lowestFloorReached == 2 && (!plat.isElevated || plat.position.y <= 340.0)) continue;
+        if (lowestFloorReached == 2 && (!plat.isElevated || plat.position.y <= 350.0)) continue;
 
         final platLeft = plat.position.x;
         final platRight = platLeft + plat.size.x;
@@ -1021,7 +1021,7 @@ class UndergroundHarborGame extends FlameGame
       // Floor containment: on Floor 1, never land on elevated platforms (Floor 2/3)
       if (lowestFloorReached == 1) continue;
       // Floor containment: on Floor 2, never land on Floor 3 platforms
-      if (lowestFloorReached == 2 && plat.position.y <= 340.0) continue;
+      if (lowestFloorReached == 2 && plat.position.y <= 350.0) continue;
 
       final platLeft = plat.position.x;
       final platRight = plat.position.x + plat.size.x;
@@ -1045,12 +1045,12 @@ class UndergroundHarborGame extends FlameGame
         player.state = (isLeftPressed || isRightPressed) ? SpideyState.running : SpideyState.idle;
       }
     } else {
-      // Floor containment: catch Spidey on Floor 3 if Floor 3 enemies are alive
+      // Floor containment: catch Spidey on Floor 3 if Floor 3 enemies are alive and Spidey is on Floor 3
       // Strictly catches on Floor 3 lower tier / catwalk (240..350), never teleports to top catwalk (180.0)
-      if (!areFloor3EnemiesDefeated && playerFeet > 380.0) {
+      if (!areFloor3EnemiesDefeated && lowestFloorReached == 3 && playerFeet > 400.0) {
         final f3Plat = platforms.firstWhere(
           (p) => p.isElevated && p.position.y >= 240.0 && p.position.y <= 350.0 && playerX >= p.position.x && playerX <= p.position.x + p.size.x,
-          orElse: () => platforms.firstWhere((p) => p.position.y == floor3CatwalkY),
+          orElse: () => platforms.firstWhere((p) => p.label == (playerX >= 1800.0 ? 'FLOOR 3 LOWER' : 'FLOOR 3 CATWALK')),
         );
         player.position.y = f3Plat.getYAt(playerX) + player.standingOffsetY;
         player.velocity.y = 0;
@@ -1329,6 +1329,20 @@ class UndergroundHarborGame extends FlameGame
   }
 
   void jump() {
+    // Ladder 3: climbing UP to Floor 3 Upper when near Ladder 3 at lower level
+    final isNearLadder3 = (player.position.x - (ladder3.position.x + ladder3.size.x * 0.5)).abs() < 36.0;
+    if (isNearLadder3 && player.position.y > ladder3.topFloorY + 20.0 && player.position.y <= ladder3.bottomFloorY + 45.0) {
+      player.position.y = ladder3.topFloorY + player.standingOffsetY;
+      player.velocity.setZero();
+      player.isGrounded = true;
+      player.currentPlatform = platforms.firstWhere(
+        (p) => p.label == 'FLOOR 3 UPPER',
+        orElse: () => platforms.firstWhere((p) => p.position.y == floor3TopY),
+      );
+      AudioManager.instance.playJump();
+      return;
+    }
+
     if (player.isGrounded) {
       player.velocity.y = GameConfig.jumpVelocity;
       player.isGrounded = false;
@@ -1346,7 +1360,7 @@ class UndergroundHarborGame extends FlameGame
     Ladder? nearbyLadder;
     for (final l in ladders) {
       if ((playerX - (l.position.x + l.size.x * 0.5)).abs() < 36.0) {
-        if (playerY >= l.topFloorY - 15.0 && playerY < l.bottomFloorY + 25.0) {
+        if (playerY >= l.topFloorY - 15.0 && playerY <= l.bottomFloorY + 45.0) {
           nearbyLadder = l;
           break;
         }
@@ -1391,15 +1405,18 @@ class UndergroundHarborGame extends FlameGame
       return;
     }
 
-    // Ladder 3: Internal Floor 3 ladder between upper tier and catwalk
+    // Ladder 3: Internal Floor 3 ladder descending from upper tier down to lower tier
     if (nearbyLadder == ladder3) {
-      player.position.y = nearbyLadder.bottomFloorY + player.standingOffsetY;
-      player.velocity.setZero();
-      player.isGrounded = true;
-      player.currentPlatform = platforms.firstWhere(
-        (p) => (p.position.y - nearbyLadder!.bottomFloorY).abs() < 6.0 && playerX >= p.position.x && playerX <= p.position.x + p.size.x,
-        orElse: () => platforms.first,
-      );
+      if (player.position.y < ladder3.bottomFloorY + 10.0) {
+        player.position.y = ladder3.bottomFloorY + player.standingOffsetY;
+        player.velocity.setZero();
+        player.isGrounded = true;
+        player.currentPlatform = platforms.firstWhere(
+          (p) => p.label == 'FLOOR 3 LOWER',
+          orElse: () => platforms.firstWhere((p) => p.position.y == floor3LowerTierY),
+        );
+        AudioManager.instance.playButtonClick();
+      }
       return;
     }
   }
