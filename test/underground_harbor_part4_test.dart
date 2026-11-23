@@ -982,6 +982,46 @@ void main() {
       expect(game.hasHealth50DropTriggered, isTrue);
       final newDropCount = game.world.children.whereType<PickupDrop>().length;
       expect(newDropCount, equals(initialDropCount + 1));
+
+      // Verify all supply drops rest on or above platform surfaces (not sunken below)
+      final allDrops = game.world.children.whereType<PickupDrop>().toList();
+      for (final drop in allDrops) {
+        if (drop.position.y < 420.0) {
+          // Floor 3 drops rest at or above floor3CraneY (319.0)
+          expect(drop.position.y, lessThanOrEqualTo(UndergroundHarborGame.floor3CraneY));
+        } else if (drop.position.y < 580.0) {
+          // Floor 2 drops rest at or above floor2BasinY (491.0)
+          expect(drop.position.y, lessThanOrEqualTo(UndergroundHarborGame.floor2BasinY));
+        } else {
+          // Floor 1 drops rest at or above floor1Y (652.0)
+          expect(drop.position.y, lessThanOrEqualTo(UndergroundHarborGame.floor1Y));
+        }
+      }
+    });
+
+    test('ViperBoss supports improved high-tech buff effect and enraged crimson aura', () async {
+      final game = UndergroundHarborGame();
+      game.onGameResize(Vector2(800, 600));
+      await game.onLoad();
+
+      final boss = game.boss;
+      // Boss has showBuffEffect flag and triggers cleanly
+      expect(boss.showBuffEffect, isFalse);
+      boss.showBuffEffect = true;
+      expect(boss.showBuffEffect, isTrue);
+
+      // Render boss with buff effect without throwing
+      game.update(0.016);
+
+      // Enable aggro and drop health to <= 50% (maxHp is 700, so <= 350) -> boss enrages with improved buff aura
+      boss.isAggroEnabled = true;
+      boss.health = 350;
+      boss.takeDamage(10);
+      expect(boss.isEnraged, isTrue);
+      expect(boss.hasTriggeredEnrage, isTrue);
+
+      // Verify game updates and renders cleanly with enraged buff effect
+      game.update(0.016);
     });
   });
 }

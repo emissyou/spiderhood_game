@@ -239,15 +239,16 @@ class UndergroundHarborGame extends FlameGame
     _spawnBossEncounter();
 
     // 8. Supply Drops (Floor 3, 2, and 1 Health Drops + Utility)
-    // Floor 3 Drops
-    _spawnDropAt(Vector2(520, floor3CatwalkY + characterStandingOffsetY - 10), DropType.heal, hasInfiniteLife: true);
-    _spawnDropAt(Vector2(780, floor3CraneY + characterStandingOffsetY - 10), DropType.webFluid, hasInfiniteLife: true);
-    // Floor 2 Drops
-    _spawnDropAt(Vector2(1100, floor2BasinY + characterStandingOffsetY - 10), DropType.shield, hasInfiniteLife: true);
-    _spawnDropAt(Vector2(1320, floor2BasinY + characterStandingOffsetY - 10), DropType.heal, hasInfiniteLife: true);
-    // Floor 1 Drops
-    _spawnDropAt(Vector2(950, floor1Y + characterStandingOffsetY - 10), DropType.heal, hasInfiniteLife: true);
-    _spawnDropAt(Vector2(1650, floor1Y + characterStandingOffsetY - 10), DropType.webFluid, hasInfiniteLife: true);
+    // Positioned cleanly to rest directly on top of each floor platform:
+    // Floor 3 Drops (resting on floor3LeftY = 261.0 and floor3CraneY = 319.0)
+    _spawnDropAt(Vector2(420, floor3LeftY), DropType.heal, hasInfiniteLife: true);
+    _spawnDropAt(Vector2(780, floor3CraneY), DropType.webFluid, hasInfiniteLife: true);
+    // Floor 2 Drops (resting on floor2BasinY = 491.0)
+    _spawnDropAt(Vector2(1100, floor2BasinY), DropType.shield, hasInfiniteLife: true);
+    _spawnDropAt(Vector2(1320, floor2BasinY), DropType.heal, hasInfiniteLife: true);
+    // Floor 1 Drops (resting on floor1Y = 652.0)
+    _spawnDropAt(Vector2(950, floor1Y), DropType.heal, hasInfiniteLife: true);
+    _spawnDropAt(Vector2(1650, floor1Y), DropType.webFluid, hasInfiniteLife: true);
 
     // Initial mission objective banner
     showMissionNotice('MISSION: DEFEAT ALL ENEMIES AND PROCEED INTO DEEPER FLOOR', 5.0);
@@ -651,6 +652,8 @@ class UndergroundHarborGame extends FlameGame
     final drop = PickupDrop(
       position: pos,
       type: type,
+      groundLevel: pos.y,
+      startGrounded: true,
       hasInfiniteLife: hasInfiniteLife,
     );
     world.add(drop);
@@ -785,6 +788,7 @@ class UndergroundHarborGame extends FlameGame
     paused = false;
     isBossFighting = true;
     boss.isAggroEnabled = true;
+    boss.showBuffEffect = true;
     boss.bossState = BossState.combat;
 
     // Ensure boss is right near the destroyed weapon (X = 360) on player floor level
@@ -924,11 +928,8 @@ class UndergroundHarborGame extends FlameGame
       if (!hasHealth50DropTriggered) {
         hasHealth50DropTriggered = true;
         final dropX = (player.position.x + (player.isFacingRight ? 40.0 : -40.0)).clamp(60.0, mapWidth - 60.0);
-        final dropY = (player.currentPlatform != null
-                ? player.currentPlatform!.getYAt(player.position.x)
-                : player.position.y) +
-            characterStandingOffsetY -
-            10.0;
+        final currentPlat = player.currentPlatform ?? platforms.first;
+        final dropY = currentPlat.getYAt(dropX);
         _spawnDropAt(Vector2(dropX, dropY), DropType.heal);
         showMissionNotice('EMERGENCY HEALTH DROP RECEIVED! HEAL UP!', 4.0);
       }

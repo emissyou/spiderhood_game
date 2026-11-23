@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 
 import 'package:spideyhood/game/actors/enemies/viper_guard.dart';
 import 'package:spideyhood/game/actors/player/spidey.dart';
+import 'package:spideyhood/game/components/cyber_buff_effect.dart';
 import 'package:spideyhood/game/components/damage_number.dart';
+import 'package:spideyhood/game/components/hex_shield_renderer.dart';
 import 'package:spideyhood/game/config/game_config.dart';
 import 'package:spideyhood/game/services/audio_manager.dart';
 import 'package:spideyhood/game/story/underground_harbor_game.dart';
@@ -71,10 +73,12 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
   double _skillCooldown = 0.0;
   double _webSlowTimer = 0.0;
   double _animTimer = 0.0;
+  double _buffAnimTimer = 0.0;
   int _animIndex = 0;
 
-  // Enrage and escape milestone triggers
+  // Enrage, buff and escape milestone triggers
   bool hasTriggeredEnrage = false;
+  bool showBuffEffect = false;
   bool hasTriggeredEscape = false;
   double _enrageSkillCastTimer = 0.0;
 
@@ -141,22 +145,6 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
     ..strokeWidth = 1.2;
   static final Paint _hpRed = Paint()..color = const Color(0xFFEF4444);
   static final Paint _hpEnrage = Paint()..color = const Color(0xFFDC2626);
-
-  static final Paint _shieldBarrierPaint = Paint()
-    ..color = const Color(0xFF38BDF8).withValues(alpha: 0.35)
-    ..style = PaintingStyle.fill;
-  static final Paint _shieldBorderPaint = Paint()
-    ..color = const Color(0xFF0284C7).withValues(alpha: 0.85)
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 2.0;
-
-  static final Paint _enrageAuraPaint = Paint()
-    ..color = const Color(0xFFEF4444).withValues(alpha: 0.28)
-    ..style = PaintingStyle.fill;
-  static final Paint _enrageRingPaint = Paint()
-    ..color = const Color(0xFFF87171).withValues(alpha: 0.75)
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 2.2;
 
   // Fallback vector paints
   static final Paint _bossArmorPaint = Paint()..color = const Color(0xFF1C1917);
@@ -391,6 +379,7 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
   void update(double dt) {
     super.update(dt);
 
+    _buffAnimTimer += dt;
     if (_hitCooldownTimer > 0) _hitCooldownTimer -= dt;
     if (_attackCooldown > 0) _attackCooldown -= dt;
     if (_jumpCooldown > 0) _jumpCooldown -= dt;
@@ -720,26 +709,31 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
     // Offset slightly downwards (+13.0px) so boss boots align firmly with minion and player feet line
     canvas.translate(0, 13.0);
 
-    // 1. Invulnerable Shield Barrier Graphic when waiting at the right side
+    // 1. Invulnerable Holographic Hex Shield Barrier when waiting at the right side
     if (bossState == BossState.waitingRightInvulnerable) {
-      final shieldRect = Rect.fromCenter(
+      HexShieldRenderer.renderBubble(
+        canvas: canvas,
         center: Offset(0, -size.y * 0.5),
-        width: size.x * 1.5,
-        height: size.y * 1.15,
+        width: size.x * 1.55,
+        height: size.y * 1.25,
+        animTime: _buffAnimTimer,
+        primaryColor: const Color(0xFF00E5FF),
       );
-      canvas.drawOval(shieldRect, _shieldBarrierPaint);
-      canvas.drawOval(shieldRect, _shieldBorderPaint);
     }
 
-    // 2. Crimson Flame Rage Aura when Enraged (HP <= 50%)
-    if (hasTriggeredEnrage && bossState != BossState.escaped) {
-      final auraRect = Rect.fromCenter(
-        center: Offset(0, -size.y * 0.5),
-        width: size.x * 1.6,
-        height: size.y * 1.2,
+    // 2. High-Tech Cyber Boss Buff / Rage Aura (Reference: Image 3)
+    // Features multi-tier rotating cyber rune ground circles, ascending vertical flame beacon,
+    // rising fiery embers, and energetic body backlight surge!
+    if ((hasTriggeredEnrage || showBuffEffect) && bossState != BossState.escaped) {
+      CyberBuffEffect.renderBossBuff(
+        canvas: canvas,
+        groundCenter: Offset.zero,
+        bodyHeight: size.y,
+        bodyWidth: size.x,
+        timer: _buffAnimTimer,
+        primaryColor: hasTriggeredEnrage ? const Color(0xFFDC2626) : const Color(0xFFEF4444),
+        accentColor: const Color(0xFFF59E0B),
       );
-      canvas.drawOval(auraRect, _enrageAuraPaint);
-      canvas.drawOval(auraRect, _enrageRingPaint);
     }
 
     // Flip horizontally when facing left
