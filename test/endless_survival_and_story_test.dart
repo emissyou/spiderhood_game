@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'dart:ui';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
@@ -9,7 +8,6 @@ import 'package:spideyhood/game/actors/enemies/viper_boss.dart';
 import 'package:spideyhood/game/actors/player/spidey.dart';
 import 'package:spideyhood/game/components/hex_shield_renderer.dart';
 import 'package:spideyhood/game/services/audio_manager.dart';
-import 'package:spideyhood/game/services/story_progress_service.dart';
 import 'package:spideyhood/game/story/moonlit_rooftop_game.dart';
 import 'package:spideyhood/game/survival/endless_survival_game.dart';
 import 'package:spideyhood/game/ui/endless_survival_hud.dart';

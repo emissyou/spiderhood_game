@@ -60,7 +60,7 @@ class TriangleArrowPainter extends CustomPainter {
 }
 
 /// Solid black circular button with centered white arrow triangle.
-class BlackCircleArrowButton extends StatelessWidget {
+class BlackCircleArrowButton extends StatefulWidget {
   final ArrowDirection direction;
   final double size;
   final VoidCallback? onTapDown;
@@ -77,35 +77,57 @@ class BlackCircleArrowButton extends StatelessWidget {
   });
 
   @override
+  State<BlackCircleArrowButton> createState() => _BlackCircleArrowButtonState();
+}
+
+class _BlackCircleArrowButtonState extends State<BlackCircleArrowButton> {
+  bool _isPressed = false;
+
+  @override
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (_) {
-        onTapDown?.call();
-        onTap?.call();
+        setState(() => _isPressed = true);
+        widget.onTapDown?.call();
+        widget.onTap?.call();
       },
-      onTapUp: (_) => onTapUp?.call(),
-      onTapCancel: () => onTapUp?.call(),
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Colors.black,
-          border: Border.all(color: Colors.white38, width: 2.0),
-          boxShadow: const [
-            BoxShadow(
-              color: Colors.black54,
-              blurRadius: 4,
-              offset: Offset(2, 2),
+      onTapUp: (_) {
+        setState(() => _isPressed = false);
+        widget.onTapUp?.call();
+      },
+      onTapCancel: () {
+        setState(() => _isPressed = false);
+        widget.onTapUp?.call();
+      },
+      child: AnimatedScale(
+        scale: _isPressed ? 0.92 : 1.0,
+        duration: const Duration(milliseconds: 80),
+        curve: Curves.easeOutCubic,
+        child: Container(
+          width: widget.size,
+          height: widget.size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.black,
+            border: Border.all(
+              color: _isPressed ? const Color(0xFF38BDF8) : Colors.white38,
+              width: 2.0,
             ),
-          ],
-        ),
-        child: CustomPaint(
-          size: Size(size, size),
-          painter: TriangleArrowPainter(
-            color: Colors.white,
-            direction: direction,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black54,
+                blurRadius: _isPressed ? 2 : 4,
+                offset: _isPressed ? const Offset(1, 1) : const Offset(2, 2),
+              ),
+            ],
+          ),
+          child: CustomPaint(
+            size: Size(widget.size, widget.size),
+            painter: TriangleArrowPainter(
+              color: _isPressed ? const Color(0xFF38BDF8) : Colors.white,
+              direction: widget.direction,
+            ),
           ),
         ),
       ),
@@ -114,7 +136,7 @@ class BlackCircleArrowButton extends StatelessWidget {
 }
 
 /// Grey circular action button displaying Spidey's action animation frame.
-class FrameActionButton extends StatelessWidget {
+class FrameActionButton extends StatefulWidget {
   final String imagePath;
   final double size;
   final VoidCallback? onTap;
@@ -125,7 +147,7 @@ class FrameActionButton extends StatelessWidget {
   const FrameActionButton({
     super.key,
     required this.imagePath,
-    this.size = 50.0,
+    this.size = 52.0,
     this.onTap,
     this.backgroundColor = const Color(0xFFD1D5DB), // Light grey
     this.borderColor = Colors.white,
@@ -133,34 +155,54 @@ class FrameActionButton extends StatelessWidget {
   });
 
   @override
+  State<FrameActionButton> createState() => _FrameActionButtonState();
+}
+
+class _FrameActionButtonState extends State<FrameActionButton> {
+  bool _isPressed = false;
+
+  @override
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: onTap,
+      onTapDown: (_) => setState(() => _isPressed = true),
+      onTapUp: (_) {
+        setState(() => _isPressed = false);
+        widget.onTap?.call();
+      },
+      onTapCancel: () => setState(() => _isPressed = false),
       child: Opacity(
-        opacity: opacity,
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: backgroundColor,
-            border: Border.all(color: borderColor, width: 2.0),
-            boxShadow: const [
-              BoxShadow(
-                color: Colors.black45,
-                blurRadius: 4,
-                offset: Offset(2, 2),
+        opacity: widget.opacity,
+        child: AnimatedScale(
+          scale: _isPressed ? 0.92 : 1.0,
+          duration: const Duration(milliseconds: 80),
+          curve: Curves.easeOutCubic,
+          child: Container(
+            width: widget.size,
+            height: widget.size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: _isPressed ? const Color(0xFFE2E8F0) : widget.backgroundColor,
+              border: Border.all(
+                color: _isPressed ? const Color(0xFF00E5FF) : widget.borderColor,
+                width: 2.2,
               ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(4.0),
-            child: ClipOval(
-              child: Image.asset(
-                imagePath,
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) => const SizedBox(),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black45,
+                  blurRadius: _isPressed ? 2 : 4,
+                  offset: _isPressed ? const Offset(1, 1) : const Offset(2, 2),
+                ),
+              ],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(4.0),
+              child: ClipOval(
+                child: Image.asset(
+                  widget.imagePath,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) => const SizedBox(),
+                ),
               ),
             ),
           ),
@@ -243,20 +285,21 @@ class GameActionControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool isSkillDisabled = skillCooldown > 0.0 || webFluid < 1.0;
+    const double uniformSize = 52.0;
 
     return SizedBox(
-      width: 216,
-      height: 165,
+      width: 224,
+      height: 168,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           // 1. Top: Jump [▲]
           Positioned(
             top: 0,
-            left: 106,
+            left: 108,
             child: BlackCircleArrowButton(
               direction: ArrowDirection.up,
-              size: 52,
+              size: uniformSize,
               onTap: onJump,
             ),
           ),
@@ -264,39 +307,39 @@ class GameActionControls extends StatelessWidget {
           // 2. Bottom: Down / Drop [▼]
           Positioned(
             bottom: 0,
-            left: 106,
+            left: 108,
             child: BlackCircleArrowButton(
               direction: ArrowDirection.down,
-              size: 52,
+              size: uniformSize,
               onTap: onDown,
             ),
           ),
 
           // 3. Left: Punch Frame
           Positioned(
-            top: 55,
-            left: 52,
+            top: 58,
+            left: 50,
             child: FrameActionButton(
               imagePath: 'assets/images/player/attack/punch/1.png',
-              size: 50,
+              size: uniformSize,
               onTap: onPunch,
             ),
           ),
 
           // 4. Right: Kick Frame
           Positioned(
-            top: 55,
-            left: 162,
+            top: 58,
+            left: 166,
             child: FrameActionButton(
               imagePath: 'assets/images/player/attack/kick/1.png',
-              size: 50,
+              size: uniformSize,
               onTap: onKick,
             ),
           ),
 
-          // 5. Lower-Left Diagonal: Skill Button ('Skil' badge + player skill frame)
+          // 5. Lower-Left Diagonal: Skill Button (uniform 52x52 matching all buttons!)
           Positioned(
-            bottom: 8,
+            bottom: 4,
             left: 0,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -304,8 +347,8 @@ class GameActionControls extends StatelessWidget {
               child: Opacity(
                 opacity: isSkillDisabled ? 0.45 : 1.0,
                 child: Container(
-                  width: 44,
-                  height: 44,
+                  width: uniformSize,
+                  height: uniformSize,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: isSkillAlert
@@ -337,11 +380,11 @@ class GameActionControls extends StatelessWidget {
                         ),
                       ),
                       Positioned(
-                        bottom: 2,
+                        bottom: 3,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 0.5),
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                           decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.75),
+                            color: Colors.black.withValues(alpha: 0.78),
                             borderRadius: BorderRadius.circular(3),
                           ),
                           child: Text(
@@ -352,8 +395,8 @@ class GameActionControls extends StatelessWidget {
                                     : (webFluid < 1.0 ? 'EMPTY' : 'Skil')),
                             style: TextStyle(
                               color: isSkillAlert ? const Color(0xFFFBBF24) : Colors.white,
-                              fontSize: 7.0,
-                              fontWeight: FontWeight.bold,
+                              fontSize: 7.5,
+                              fontWeight: FontWeight.w900,
                               fontFamily: 'monospace',
                             ),
                           ),

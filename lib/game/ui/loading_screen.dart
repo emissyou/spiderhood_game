@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/audio_manager.dart';
+import 'comic_book_flip_background.dart';
 import 'mode_select_screen.dart';
 import 'pixel_widgets.dart';
 
@@ -103,33 +104,9 @@ class _LoadingScreenState extends State<LoadingScreen> {
       backgroundColor: const Color(0xFF0F111A),
       body: Stack(
         children: [
-          // Subtle Pixel Grid Background
-          Positioned.fill(
-            child: Opacity(
-              opacity: 0.15,
-              child: Image.asset(
-                'assets/images/environment/new_york_morning.png',
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => const SizedBox(),
-              ),
-            ),
-          ),
-
-          // Scanline / vignette atmosphere
-          Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Colors.black.withValues(alpha: 0.65),
-                    Colors.transparent,
-                    Colors.black.withValues(alpha: 0.85),
-                  ],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-              ),
-            ),
+          // Animated Comic Book Flip Background (flips through Story Parts 1-8 photos)
+          const Positioned.fill(
+            child: ComicBookFlipBackground(),
           ),
 
           // Main Center Content
@@ -264,48 +241,74 @@ class _LoadingScreenState extends State<LoadingScreen> {
                               ],
                             ),
                             const SizedBox(height: 10),
-                            Text(
-                              _statusText,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: PixelColors.yellow,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                fontFamily: 'monospace',
-                                letterSpacing: 0.9,
+                            if (!_isReady) ...[
+                              Text(
+                                _statusText,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: PixelColors.yellow,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  fontFamily: 'monospace',
+                                  letterSpacing: 0.9,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 12),
-                            // Pixel segmented progress bar
-                            PixelProgressBar(
-                              progress: _progress,
-                              height: 16,
-                              fillColor: PixelColors.green,
-                              totalSegments: 18,
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text(
-                                  'STATUS: LOADING',
-                                  style: TextStyle(
-                                    color: Colors.white54,
-                                    fontSize: 10,
-                                    fontFamily: 'monospace',
+                              const SizedBox(height: 12),
+                              // Pixel segmented progress bar
+                              PixelProgressBar(
+                                progress: _progress,
+                                height: 16,
+                                fillColor: PixelColors.green,
+                                totalSegments: 18,
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text(
+                                    'STATUS: LOADING',
+                                    style: TextStyle(
+                                      color: Colors.white54,
+                                      fontSize: 10,
+                                      fontFamily: 'monospace',
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  '${(_progress * 100).toInt()}%',
-                                  style: const TextStyle(
-                                    color: PixelColors.green,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w900,
-                                    fontFamily: 'monospace',
+                                  Text(
+                                    '${(_progress * 100).toInt()}%',
+                                    style: const TextStyle(
+                                      color: PixelColors.green,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w900,
+                                      fontFamily: 'monospace',
+                                    ),
                                   ),
+                                ],
+                              ),
+                            ] else ...[
+                              const Text(
+                                '★ READY FOR ACTION ★',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: PixelColors.yellow,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                  fontFamily: 'monospace',
+                                  letterSpacing: 1.5,
                                 ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'MANHATTAN PATROL READY',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  fontFamily: 'monospace',
+                                  letterSpacing: 1.1,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -315,13 +318,7 @@ class _LoadingScreenState extends State<LoadingScreen> {
 
                     // Start Action Button (Appears when ready, clean pulsing retro design)
                     if (_isReady)
-                      PixelButton(
-                        text: '▶ PRESS START',
-                        icon: Icons.play_arrow,
-                        color: PixelColors.green,
-                        textColor: Colors.black,
-                        fontSize: 16,
-                        padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 14),
+                      RetroStartButton(
                         onPressed: _proceedToModeSelect,
                       )
                     else
@@ -404,6 +401,132 @@ class _LoadingScreenState extends State<LoadingScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Redesigned high-impact retro arcade START button with single icon,
+/// subtle pulse animation, tactile response, and neon emerald styling.
+class RetroStartButton extends StatefulWidget {
+  final VoidCallback onPressed;
+
+  const RetroStartButton({super.key, required this.onPressed});
+
+  @override
+  State<RetroStartButton> createState() => _RetroStartButtonState();
+}
+
+class _RetroStartButtonState extends State<RetroStartButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulseController;
+  late final Animation<double> _scaleAnimation;
+  bool _isPressed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.05).animate(
+      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _scaleAnimation,
+      builder: (context, child) {
+        final scale = _isPressed ? 0.95 : _scaleAnimation.value;
+        return Transform.scale(
+          scale: scale,
+          child: child,
+        );
+      },
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _isPressed = true),
+        onTapUp: (_) {
+          setState(() => _isPressed = false);
+          AudioManager.instance.playButtonClick();
+          widget.onPressed();
+        },
+        onTapCancel: () => setState(() => _isPressed = false),
+        child: Container(
+          decoration: BoxDecoration(
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF10B981).withValues(alpha: 0.45),
+                blurRadius: 20,
+                spreadRadius: 2,
+              ),
+              const BoxShadow(
+                color: Colors.black,
+                offset: Offset(4, 4),
+                blurRadius: 0,
+              ),
+            ],
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 46, vertical: 15),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [
+                  Color(0xFF34D399),
+                  Color(0xFF059669),
+                ],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              ),
+              border: Border.all(
+                color: Colors.white,
+                width: 2.5,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'START',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    fontFamily: 'monospace',
+                    letterSpacing: 3.5,
+                    shadows: [
+                      Shadow(
+                        color: Colors.black.withValues(alpha: 0.8),
+                        offset: const Offset(2, 2),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                const Icon(
+                  Icons.play_arrow,
+                  color: Colors.white,
+                  size: 24,
+                  shadows: [
+                    Shadow(
+                      color: Colors.black,
+                      offset: Offset(2, 2),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

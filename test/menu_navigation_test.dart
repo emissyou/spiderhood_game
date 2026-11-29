@@ -63,7 +63,8 @@ void main() {
 
       // Fast-forward 3 seconds to complete loading
       await tester.pump(const Duration(seconds: 3));
-      expect(find.text('▶ PRESS START'), findsOneWidget);
+      expect(find.text('START'), findsOneWidget);
+      expect(find.byType(PixelProgressBar), findsNothing);
     });
 
     testWidgets('ModeSelectScreen displays Story Mode and Endless Mode options', (tester) async {
