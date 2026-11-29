@@ -371,25 +371,13 @@ void main() {
       await tester.pumpAndSettle();
 
       // Check toolbar buttons
-      expect(find.text('GRID: ON'), findsOneWidget);
-      expect(find.text('PLATS: ON'), findsOneWidget);
-      expect(find.text('VIEW: CLOSE'), findsOneWidget);
+      expect(find.text('GOD: OFF'), findsOneWidget);
       expect(find.textContaining('SPIDEY: X='), findsOneWidget);
 
-      // Tap Grid button
-      await tester.tap(find.text('GRID: ON'));
+      // Tap Godmode button
+      await tester.tap(find.text('GOD: OFF'));
       await tester.pumpAndSettle();
-      expect(find.text('GRID: OFF'), findsOneWidget);
-
-      // Tap Plats button
-      await tester.tap(find.text('PLATS: ON'));
-      await tester.pumpAndSettle();
-      expect(find.text('PLATS: OFF'), findsOneWidget);
-
-      // Tap View button
-      await tester.tap(find.text('VIEW: CLOSE'));
-      await tester.pumpAndSettle();
-      expect(find.text('VIEW: 3-FLOORS'), findsOneWidget);
+      expect(find.text('GOD: ON'), findsOneWidget);
     });
 
     test('Player moves forward and backward smoothly via movement controls', () async {

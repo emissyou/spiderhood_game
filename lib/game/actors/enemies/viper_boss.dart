@@ -73,6 +73,8 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
   double _attackCooldown = 0.95;
   double _jumpCooldown = 0.0;
   double _skillCooldown = 0.0;
+  double get skillCooldown => _skillCooldown;
+  set skillCooldown(double val) => _skillCooldown = val;
   double _webSlowTimer = 0.0;
   double _animTimer = 0.0;
   double _buffAnimTimer = 0.0;
@@ -836,7 +838,7 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
               AudioManager.instance.playJump();
             }
             // Jump up to platform from floor
-            else if (dy < -30.0 && dx.abs() < 250.0) {
+            else if ((player.position.y < position.y - 30.0) && dx.abs() < 250.0) {
               velocity.y = -630.0;
               velocity.x = patrolDirection * 170.0;
               isGrounded = false;
@@ -845,7 +847,7 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
               AudioManager.instance.playJump();
             }
             // Drop down to floor
-            else if (dy > 50.0 && position.y < 400.0) {
+            else if ((player.position.y > position.y + 40.0) && position.y < 400.0) {
               velocity.y = -100.0;
               velocity.x = patrolDirection * curChaseSpeed;
               isGrounded = false;

@@ -288,7 +288,7 @@ class _UndergroundHarborHudState extends State<UndergroundHarborHud> {
               ),
             ),
 
-            // Top Right: Debug & Testing Toolbar (GRID, PLATS, VIEW, GOD, MENU)
+            // Top Right: Toolbar (GOD, MENU)
             Positioned(
               top: 14,
               right: 14,
@@ -296,129 +296,6 @@ class _UndergroundHarborHudState extends State<UndergroundHarborHud> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Grid Toggle
-                    GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          game.toggleGrid();
-                        });
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: game.coordinateGrid.isVisible ? const Color(0xFF0891B2) : const Color(0xFF1E293B),
-                          borderRadius: BorderRadius.circular(5),
-                          border: Border.all(
-                            color: game.coordinateGrid.isVisible ? const Color(0xFF00E5FF) : Colors.white24,
-                            width: 1.0,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.grid_on,
-                              size: 13,
-                              color: game.coordinateGrid.isVisible ? Colors.white : Colors.white60,
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              game.coordinateGrid.isVisible ? 'GRID: ON' : 'GRID: OFF',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                                fontFamily: 'monospace',
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-
-                    // Platforms Overlay Toggle
-                    GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          game.togglePlatforms();
-                        });
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: game.arePlatformsVisible ? const Color(0xFFCA8A04) : const Color(0xFF1E293B),
-                          borderRadius: BorderRadius.circular(5),
-                          border: Border.all(
-                            color: game.arePlatformsVisible ? const Color(0xFFFFEA00) : Colors.white24,
-                            width: 1.0,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.layers,
-                              size: 13,
-                              color: game.arePlatformsVisible ? Colors.black : Colors.white60,
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              game.arePlatformsVisible ? 'PLATS: ON' : 'PLATS: OFF',
-                              style: TextStyle(
-                                color: game.arePlatformsVisible ? Colors.black : Colors.white70,
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                                fontFamily: 'monospace',
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-
-                    // View Mode Toggle (FIT 3-FLOORS vs CLOSE VIEW)
-                    GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          game.toggleViewMode();
-                        });
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: game.isFullFacilityView ? const Color(0xFF8B5CF6) : const Color(0xFF1E293B),
-                          borderRadius: BorderRadius.circular(5),
-                          border: Border.all(
-                            color: game.isFullFacilityView ? const Color(0xFFA78BFA) : Colors.white24,
-                            width: 1.0,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              game.isFullFacilityView ? Icons.zoom_out_map : Icons.zoom_in,
-                              size: 13,
-                              color: Colors.white,
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              game.isFullFacilityView ? 'VIEW: 3-FLOORS' : 'VIEW: CLOSE',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                                fontFamily: 'monospace',
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-
                     // Godmode Toggle
                     GestureDetector(
                       onTap: () {

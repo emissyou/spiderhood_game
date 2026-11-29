@@ -353,30 +353,34 @@ class HarborGame extends FlameGame
     world.add(player);
     world.add(SpideySpeechBubble());
 
-    // 5. Supply Drops on Harbor Platforms
-    _spawnDropAt(Vector2(595, 518 + standingLevelOffset), DropType.webFluid);
-    _spawnDropAt(Vector2(1528, 471 + standingLevelOffset), DropType.shield);
+    // 5. Supply Drops on Harbor Platforms (resting cleanly on top of platforms)
+    _spawnDropAt(Vector2(595, 518), DropType.webFluid);
+    _spawnDropAt(Vector2(1528, 471), DropType.shield);
 
     if (isFinalBossShowdown) {
       // Final Showdown on Harbor Surface (Chapter 5)
       player.allowHealthRegen = true;
 
-      // Supply Drops across Harbor Surface Platforms and Dock
-      _spawnDropAt(Vector2(450, effectiveDockGround), DropType.heal);
-      _spawnDropAt(Vector2(1100, 520 + standingLevelOffset), DropType.heal);
+      // Supply Drops resting cleanly across Harbor Surface Platforms and Dock
+      _spawnDropAt(Vector2(320, effectiveDockGround), DropType.heal);
+      _spawnDropAt(Vector2(595, 518), DropType.heal);
+      _spawnDropAt(Vector2(1020, 520), DropType.shield);
+      _spawnDropAt(Vector2(1380, 471), DropType.heal);
       _spawnDropAt(Vector2(1850, effectiveDockGround), DropType.webFluid);
 
       firstGuard = ViperGuard(position: Vector2(-999, -999), groundLevel: dockGroundLevel);
       secondGuard = ViperGuard(position: Vector2(-999, -999), groundLevel: dockGroundLevel);
       marksman = MinionWithGun(position: Vector2(-999, -999), groundLevel: dockGroundLevel);
 
+      // Boss: Viper Warlord confronts hero directly on harbor surface docks!
       boss = ViperBoss(
-        position: Vector2(1100, effectiveEnemyDockGround),
+        position: Vector2(550, effectiveEnemyDockGround),
         groundLevel: effectiveEnemyDockGround,
         standingOffsetY: enemyStandingLevelOffset,
         initialBossState: BossState.combat,
         escapesAtLowHealth: false,
         isAggroEnabled: true,
+        canEvolveToFlying: true,
         onDefeated: () {
           hasCompleted = true;
           AudioManager.instance.playWebShoot();
@@ -386,14 +390,17 @@ class HarborGame extends FlameGame
         },
       );
       boss.isFrozen = false;
+      boss.skillCooldown = 1.8;
       boss.currentPlatform = platforms.first;
       boss.isGrounded = true;
+      boss.isVisible = true;
       boss.priority = 25;
       world.add(boss);
 
-      player.position.setValues(400.0, effectiveDockGround);
+      player.position.setValues(260.0, effectiveDockGround);
       hasWebbedFirstEnemy = true;
       isCameraIntroActive = false;
+      isBossExitCutsceneActive = false;
       hasTriggeredStory2_1 = true;
       hasTriggeredStory2_2 = true;
       hasUsedSkillToTriggerStory2_2 = true;

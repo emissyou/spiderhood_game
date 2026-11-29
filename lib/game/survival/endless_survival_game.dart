@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 
 import 'package:spideyhood/game/actors/enemies/big_minion.dart';
 import 'package:spideyhood/game/actors/enemies/minion_with_gun.dart';
-import 'package:spideyhood/game/actors/enemies/thug.dart';
 import 'package:spideyhood/game/actors/enemies/viper_boss.dart';
 import 'package:spideyhood/game/actors/enemies/viper_guard.dart';
 import 'package:spideyhood/game/actors/player/spidey.dart';
@@ -94,6 +93,7 @@ class EndlessSurvivalGame extends FlameGame
     player.maxWebDistanceOverride = 850.0;
     player.swingCooldownMax = 0.0;
     player.swingReleaseFactor = 0.60;
+    player.priority = 25;
     world.add(player);
 
     // 2. Setup initial map (Wave 1: Abandoned Warehouse)
@@ -142,6 +142,7 @@ class EndlessSurvivalGame extends FlameGame
       currentGroundLevel = 496.0;
 
       final bg = WarehouseBackground();
+      bg.priority = -10;
       currentBackground = bg;
       world.add(bg);
 
@@ -167,6 +168,7 @@ class EndlessSurvivalGame extends FlameGame
       currentGroundLevel = 631.0;
 
       final bg = HarborBackground();
+      bg.priority = -10;
       currentBackground = bg;
       world.add(bg);
 
@@ -212,40 +214,52 @@ class EndlessSurvivalGame extends FlameGame
     final ground = currentGroundLevel;
 
     if (currentWave == 1) {
-      // Wave 1: 3 Thugs (Introductory street combat from Part 1 & 2)
+      // Wave 1: Syndicate Enforcers (Minion Guard, Minion with Gun, Big Minion Brute)
       totalEnemiesInWave = 3;
-      enemiesToSpawn.add(_createThug(Vector2(650, ground), 120));
-      enemiesToSpawn.add(_createThug(Vector2(1050, ground), 150));
-      enemiesToSpawn.add(_createThug(Vector2(1450, ground), 120));
+      enemiesToSpawn.add(_createGuard(Vector2(650, ground), 110));
+      enemiesToSpawn.add(_createGunner(Vector2(1050, ground)));
+      enemiesToSpawn.add(_createBigMinion(Vector2(1450, ground), 80));
     } else if (currentWave == 2) {
-      // Wave 2: 2 Thugs + 2 Viper Guards
+      // Wave 2: 2 Minions + 1 Gunner + 1 Big Minion
       totalEnemiesInWave = 4;
-      enemiesToSpawn.add(_createThug(Vector2(600, ground), 110));
-      enemiesToSpawn.add(_createGuard(Vector2(950, ground), 110));
-      enemiesToSpawn.add(_createThug(Vector2(1300, ground), 110));
-      enemiesToSpawn.add(_createGuard(Vector2(1650, ground), 110));
-    } else if (currentWave == 3) {
-      // Wave 3: 2 Viper Guards + 2 Gunners
-      totalEnemiesInWave = 4;
-      enemiesToSpawn.add(_createGuard(Vector2(550, ground), 100));
-      enemiesToSpawn.add(_createGunner(Vector2(900, ground)));
+      enemiesToSpawn.add(_createGuard(Vector2(600, ground), 110));
+      enemiesToSpawn.add(_createGunner(Vector2(950, ground)));
       enemiesToSpawn.add(_createGuard(Vector2(1300, ground), 110));
-      enemiesToSpawn.add(_createGunner(Vector2(1750, ground)));
-    } else if (currentWave == 4) {
-      // Wave 4: 1 Big Minion (Chapter 4 Heavy Brute) + 2 Guards + 1 Gunner
-      totalEnemiesInWave = 4;
-      enemiesToSpawn.add(_createBigMinion(Vector2(1100, ground), 80));
-      enemiesToSpawn.add(_createGuard(Vector2(600, ground), 100));
-      enemiesToSpawn.add(_createGuard(Vector2(1500, ground), 100));
-      enemiesToSpawn.add(_createGunner(Vector2(1850, ground)));
-    } else if (currentWave % 5 == 0) {
-      // Boss Waves (Wave 5, 10, 15...): Viper Boss + Big Minion + Gunner Escort
-      final isEvolveAllowed = currentWave >= 10;
+      enemiesToSpawn.add(_createBigMinion(Vector2(1650, ground), 80));
+    } else if (currentWave == 3) {
+      // Wave 3: Boss Encounter (Viper Boss + Big Minion + Minion with Gun)
       totalEnemiesInWave = 3;
       enemiesToSpawn.add(
         ViperBoss(
-          position: Vector2(1200, ground),
+          position: Vector2(1000, ground),
           groundLevel: ground,
+          standingOffsetY: currentMap == EndlessMapType.harbor ? 58.0 : 0.0,
+          initialBossState: BossState.combat,
+          escapesAtLowHealth: false,
+          isAggroEnabled: true,
+          canEvolveToFlying: false,
+          onDefeated: _onEnemyDefeated,
+        ),
+      );
+      enemiesToSpawn.add(_createBigMinion(Vector2(600, ground), 80));
+      enemiesToSpawn.add(_createGunner(Vector2(1500, ground)));
+    } else if (currentWave == 4) {
+      // Wave 4: 2 Big Minions + 2 Guards + 1 Gunner
+      totalEnemiesInWave = 5;
+      enemiesToSpawn.add(_createBigMinion(Vector2(600, ground), 80));
+      enemiesToSpawn.add(_createGuard(Vector2(950, ground), 100));
+      enemiesToSpawn.add(_createGunner(Vector2(1250, ground)));
+      enemiesToSpawn.add(_createGuard(Vector2(1550, ground), 100));
+      enemiesToSpawn.add(_createBigMinion(Vector2(1850, ground), 80));
+    } else if (currentWave % 3 == 0 || currentWave % 5 == 0) {
+      // Boss Waves (Wave 3, 5, 6, 9, 10...): Viper Boss + Big Minions + Gunner Squad!
+      final isEvolveAllowed = currentWave >= 6;
+      totalEnemiesInWave = 4;
+      enemiesToSpawn.add(
+        ViperBoss(
+          position: Vector2(1100, ground),
+          groundLevel: ground,
+          standingOffsetY: currentMap == EndlessMapType.harbor ? 58.0 : 0.0,
           initialBossState: BossState.combat,
           escapesAtLowHealth: false,
           isAggroEnabled: true,
@@ -253,27 +267,25 @@ class EndlessSurvivalGame extends FlameGame
           onDefeated: _onEnemyDefeated,
         ),
       );
-      enemiesToSpawn.add(_createBigMinion(Vector2(750, ground), 80));
-      enemiesToSpawn.add(_createGunner(Vector2(1650, ground)));
+      enemiesToSpawn.add(_createBigMinion(Vector2(700, ground), 80));
+      enemiesToSpawn.add(_createGunner(Vector2(1450, ground)));
+      enemiesToSpawn.add(_createGuard(Vector2(1750, ground), 100));
     } else {
-      // Scaling dynamic waves (Wave 6..9, 11..14...): Rich mix of all story enemy types!
+      // Scaling dynamic waves: Rich mix of Big Minion, Minion with Gun, and Viper Guard!
       final count = (4 + (currentWave * 0.55)).clamp(5, 10).toInt();
       totalEnemiesInWave = count;
       final step = (currentMapWidth - 500.0) / count;
       for (int i = 0; i < count; i++) {
         final posX = 400.0 + (i * step) + (_random.nextDouble() * 40.0 - 20.0);
-        if (i % 4 == 0) {
-          // Heavy bruiser enforcer
+        if (i % 3 == 0) {
+          // Big minion heavy brute
           enemiesToSpawn.add(_createBigMinion(Vector2(posX, ground), 80.0));
-        } else if (i % 4 == 1) {
-          // Plasma gun marksman
+        } else if (i % 3 == 1) {
+          // Minion with plasma gun
           enemiesToSpawn.add(_createGunner(Vector2(posX, ground)));
-        } else if (i % 4 == 2) {
-          // Viper cyber guard
-          enemiesToSpawn.add(_createGuard(Vector2(posX, ground), 100.0));
         } else {
-          // Street syndicate thug
-          enemiesToSpawn.add(_createThug(Vector2(posX, ground), 120.0));
+          // Viper syndicate guard minion
+          enemiesToSpawn.add(_createGuard(Vector2(posX, ground), 100.0));
         }
       }
     }
@@ -284,15 +296,6 @@ class EndlessSurvivalGame extends FlameGame
     }
 
     onWaveChanged?.call();
-  }
-
-  Thug _createThug(Vector2 pos, double range) {
-    return Thug(
-      position: pos,
-      patrolRange: range,
-      groundLevel: currentGroundLevel,
-      onDefeated: _onEnemyDefeated,
-    );
   }
 
   ViperGuard _createGuard(Vector2 pos, double range) {

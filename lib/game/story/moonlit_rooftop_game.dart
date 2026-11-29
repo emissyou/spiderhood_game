@@ -142,14 +142,14 @@ class MoonlitRooftopGame extends FlameGame
       groundLevel: mapHeight,
       isGodMode: false,
     );
-    // Part 2 mechanics: 3 Hearts life, no health regen, responsive swing with screen-tap targeting
+    // Part 2 mechanics: Shorter and limited swing mechanics, no health regen
     player.maxHearts = 3;
     player.health = 3;
     player.allowHealthRegen = false;
-    player.maxWebDistanceOverride = 850.0;
-    player.maxSwingDuration = 2.5;
-    player.swingCooldownMax = 0.0;
-    player.swingReleaseFactor = 0.65;
+    player.maxWebDistanceOverride = 110.0;
+    player.maxSwingDuration = 1.0;
+    player.swingCooldownMax = 1.8;
+    player.swingReleaseFactor = 0.45;
     player.skillShotHeightOffset = 14.0;
     player.isGrounded = true;
     player.currentPlatform = platforms.first;
@@ -462,7 +462,7 @@ class MoonlitRooftopGame extends FlameGame
       if (dy >= -20) continue; // Must be overhead
 
       final dist = math.sqrt(dx * dx + dy * dy);
-      if (dist < 20.0 || dist > 650.0) continue; // Reachable skyline anchors
+      if (dist < 20.0 || dist > 190.0) continue; // Shorter web reach for Part 2 rooftop swinging
 
       final isForward = (dx * dir) > -30.0;
       final score = dist - (isForward ? 70.0 : 0.0);
