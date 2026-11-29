@@ -6,6 +6,7 @@ import 'package:spideyhood/game/services/audio_manager.dart';
 import 'package:spideyhood/game/services/story_progress_service.dart';
 import 'package:spideyhood/game/story/warehouse_game.dart';
 import 'package:spideyhood/game/ui/harbor_loading_screen.dart';
+import 'package:spideyhood/game/ui/harbor_screen.dart';
 import 'package:spideyhood/game/ui/mode_select_screen.dart';
 import 'package:spideyhood/game/ui/moonlit_loading_screen.dart';
 import 'package:spideyhood/game/ui/pixel_widgets.dart';
@@ -737,6 +738,90 @@ class StoryPart6Screen extends StatelessWidget {
         } else {
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(builder: (_) => const UndergroundHarborScreen()),
+          );
+        }
+      },
+      onBackToMenu: () {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const ModeSelectScreen()),
+        );
+      },
+    );
+  }
+}
+
+/// Cinematic Story Part 7: Final Confrontation on the Surface Docks (Chapter 5 Prelude).
+class StoryPart7Screen extends StatelessWidget {
+  final VoidCallback? onCompleted;
+  const StoryPart7Screen({super.key, this.onCompleted});
+
+  static const List<String> part7Images = [
+    'assets/images/story/part_7/1.png',
+    'assets/images/story/part_7/2.png',
+  ];
+
+  static const List<String> part7Captions = [
+    'SCENE 1: VIPER WARLORD BREAKS THROUGH TO THE HARBOR SURFACE, FULLY POWERING HIS CYBERNETIC FLIGHT SUIT!',
+    'SCENE 2: SPIDER-MAN REACHES THE SURFACE DOCKS. THE FINAL SHOWDOWN BEGINS—DEFEAT VIPER WARLORD!',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return StoryViewerScreen(
+      modeBadgeText: 'STORY MODE: CHAPTER 5 • SURFACE SHOWDOWN',
+      images: part7Images,
+      captions: part7Captions,
+      onComplete: () {
+        if (onCompleted != null) {
+          onCompleted!();
+        } else {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(
+              builder: (_) => const HarborScreen(
+                isFinalBossShowdown: true,
+                startAfterStory2_2: true,
+              ),
+            ),
+          );
+        }
+      },
+      onBackToMenu: () {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const ModeSelectScreen()),
+        );
+      },
+    );
+  }
+}
+
+/// Cinematic Story Part 8: Viper Warlord Defeated & City Restored (The Grand Finale Ending).
+class StoryPart8Screen extends StatelessWidget {
+  final VoidCallback? onCompleted;
+  const StoryPart8Screen({super.key, this.onCompleted});
+
+  static const List<String> part8Images = [
+    'assets/images/story/part_8/1.png',
+    'assets/images/story/part_8/2.png',
+  ];
+
+  static const List<String> part8Captions = [
+    'SCENE 1: WITH A CRUSHING STRIKE, VIPER WARLORD IS BROUGHT DOWN! HIS CYBER WINGS SHATTER ACROSS THE HARBOR.',
+    'SCENE 2: THE SYNDICATE IS VANQUISHED. SPIDER-MAN LOOKS OVER THE CITY—PEACE HAS RETURNED TO MANHATTAN.',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return StoryViewerScreen(
+      modeBadgeText: 'STORY MODE: GRAND FINALE • VICTORY',
+      images: part8Images,
+      captions: part8Captions,
+      onComplete: () async {
+        await StoryProgressService.instance.completePart5();
+        if (onCompleted != null) {
+          onCompleted!();
+        } else if (context.mounted) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const ModeSelectScreen()),
           );
         }
       },

@@ -160,7 +160,7 @@ class FrameActionButton extends StatelessWidget {
               child: Image.asset(
                 imagePath,
                 fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const SizedBox(),
+                errorBuilder: (context, error, stackTrace) => const SizedBox(),
               ),
             ),
           ),
@@ -332,7 +332,7 @@ class GameActionControls extends StatelessWidget {
                           child: Image.asset(
                             'assets/images/player/attack/skill_1/1.png',
                             fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => const SizedBox(),
+                            errorBuilder: (context, error, stackTrace) => const SizedBox(),
                           ),
                         ),
                       ),

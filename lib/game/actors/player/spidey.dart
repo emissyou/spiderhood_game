@@ -200,7 +200,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
   void toggleGodMode() => isGodMode = !activeGodMode;
 
   // World bounds for current level/stage
-  final double groundLevel;
+  double groundLevel;
   final double worldWidth;
   final double standingOffsetY;
 
@@ -1214,14 +1214,14 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
       }
     }
 
-    // Invulnerable Shield (Sci-Fi Half-Circle Forcefield Dome)
+    // Invulnerable Shield (Full 360-degree Cyber Forcefield Sphere)
     if (shieldTimer > 0) {
-      final shieldCenter = Offset(0, -size.y * 0.15);
+      final shieldCenter = Offset(0, -size.y * 0.45);
       HexShieldRenderer.renderBubble(
         canvas: canvas,
         center: shieldCenter,
-        width: size.x * 1.55,
-        height: size.y * 1.20,
+        width: size.x * 1.8,
+        height: size.y * 1.35,
         animTime: _shieldAnimTimer,
         primaryColor: const Color(0xFF00E5FF),
       );
@@ -1417,25 +1417,30 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
       canvas.drawRRect(RRect.fromRectAndRadius(shieldRect, const Radius.circular(3.0)), _overheadShieldBorderPaint);
     }
 
-    // 4. Percentage text directly above the bar
-    final percentInt = activeGodMode ? 'GOD' : '${(pct * 100).toInt()}%';
-    final textSpan = TextSpan(
-      text: shieldTimer > 0 ? '$percentInt 🛡' : percentInt,
-      style: TextStyle(
-        color: shieldTimer > 0 ? const Color(0xFF00E5FF) : Colors.white,
-        fontSize: 6.5,
-        fontWeight: FontWeight.w900,
-        fontFamily: 'monospace',
-        shadows: const [
-          Shadow(color: Colors.black, blurRadius: 2, offset: Offset(1, 1)),
-        ],
-      ),
-    );
-    final tp = TextPainter(
-      text: textSpan,
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(canvas, Offset(-tp.width / 2, barY - (barH * 0.5) - tp.height - 1.0));
+    // 4. Status badge directly above the bar (no percentage in player HP)
+    final String? statusLabel = activeGodMode
+        ? (shieldTimer > 0 ? 'GOD 🛡' : 'GOD')
+        : (shieldTimer > 0 ? '🛡' : null);
+
+    if (statusLabel != null) {
+      final textSpan = TextSpan(
+        text: statusLabel,
+        style: TextStyle(
+          color: shieldTimer > 0 ? const Color(0xFF00E5FF) : const Color(0xFFFFD700),
+          fontSize: 6.5,
+          fontWeight: FontWeight.w900,
+          fontFamily: 'monospace',
+          shadows: const [
+            Shadow(color: Colors.black, blurRadius: 2, offset: Offset(1, 1)),
+          ],
+        ),
+      );
+      final tp = TextPainter(
+        text: textSpan,
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(-tp.width / 2, barY - (barH * 0.5) - tp.height - 1.0));
+    }
   }
 
   /// Stylized Cel-Shaded Cartoon Spidey procedural fallback

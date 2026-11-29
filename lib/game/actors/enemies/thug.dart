@@ -21,11 +21,13 @@ class Thug extends PositionComponent with CollisionCallbacks, HasGameReference {
   bool isGrounded = true;
   bool isDefeated = false;
   double _hitCooldownTimer = 0.0;
+  final VoidCallback? onDefeated;
 
   Thug({
     required Vector2 position,
     this.patrolRange = 250.0,
     this.groundLevel = GameConfig.groundY,
+    this.onDefeated,
   })  : originX = position.x,
         super(
           position: position,
@@ -66,6 +68,7 @@ class Thug extends PositionComponent with CollisionCallbacks, HasGameReference {
 
     if (health <= 0) {
       isDefeated = true;
+      onDefeated?.call();
       Future.delayed(const Duration(milliseconds: 600), () {
         removeFromParent();
       });

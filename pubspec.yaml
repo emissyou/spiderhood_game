@@ -106,6 +106,8 @@ flutter:
     - assets/images/story/part_4/
     - assets/images/story/part_5/
     - assets/images/story/part_6/
+    - assets/images/story/part_7/
+    - assets/images/story/part_8/
     - assets/images/story/enemy/minion/
     - assets/images/story/enemy/minion/idle/
     - assets/images/story/enemy/minion/running/

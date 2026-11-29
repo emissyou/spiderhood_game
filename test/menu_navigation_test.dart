@@ -66,7 +66,7 @@ void main() {
       expect(find.text('▶ PRESS START'), findsOneWidget);
     });
 
-    testWidgets('ModeSelectScreen displays Story Mode and Survival Mode options', (tester) async {
+    testWidgets('ModeSelectScreen displays Story Mode and Endless Mode options', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: ModeSelectScreen(),
@@ -74,9 +74,9 @@ void main() {
       );
 
       expect(find.text('STORY MODE'), findsOneWidget);
-      expect(find.text('SURVIVAL MODE'), findsOneWidget);
+      expect(find.text('ENDLESS MODE'), findsOneWidget);
       expect(find.text('PLAY STORY MODE ▶'), findsOneWidget);
-      expect(find.text('ENTER SURVIVAL ▶'), findsOneWidget);
+      expect(find.text('ENTER ENDLESS SURVIVAL ▶'), findsOneWidget);
 
       // Tapping Play Story Mode navigates to StoryIntroScreen
       await tester.tap(find.text('PLAY STORY MODE ▶'));

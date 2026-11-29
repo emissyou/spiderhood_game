@@ -15,6 +15,27 @@ class StoryProgressService {
   int _maxPartReached = 1;
   int get maxPartReached => _maxPartReached;
 
+  /// Highest wave reached in Endless Mode
+  int _bestEndlessWave = 1;
+  int get bestEndlessWave => _bestEndlessWave;
+
+  Future<void> saveEndlessWave(int wave) async {
+    if (wave > _bestEndlessWave) {
+      _bestEndlessWave = wave;
+      try {
+        final file = _getSaveFile();
+        if (file != null) {
+          await file.writeAsString(jsonEncode({
+            'currentPart': _currentPart,
+            'maxPartReached': _maxPartReached,
+            'bestEndlessWave': _bestEndlessWave,
+            'updatedAt': DateTime.now().toIso8601String(),
+          }));
+        }
+      } catch (_) {}
+    }
+  }
+
   /// Whether a part is unlocked for manual selection
   bool isPartUnlocked(int part) => part <= _maxPartReached;
 
@@ -47,6 +68,8 @@ class StoryProgressService {
         final data = jsonDecode(content) as Map<String, dynamic>;
         _currentPart = (data['currentPart'] as num?)?.toInt() ?? 1;
         _maxPartReached = (data['maxPartReached'] as num?)?.toInt() ?? _currentPart;
+        _bestEndlessWave = (data['bestEndlessWave'] as num?)?.toInt() ?? 1;
+        if (_bestEndlessWave < 1) _bestEndlessWave = 1;
         if (_currentPart < 1) _currentPart = 1;
         if (_currentPart > 5) _currentPart = 5;
         if (_maxPartReached < _currentPart) _maxPartReached = _currentPart;
@@ -71,6 +94,7 @@ class StoryProgressService {
         await file.writeAsString(jsonEncode({
           'currentPart': _currentPart,
           'maxPartReached': _maxPartReached,
+          'bestEndlessWave': _bestEndlessWave,
           'updatedAt': DateTime.now().toIso8601String(),
         }));
       }

@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide PointerMoveEvent;
 import 'package:flutter/services.dart';
 
 import 'package:spideyhood/game/actors/enemies/minion_with_gun.dart';
@@ -17,11 +17,14 @@ import 'package:spideyhood/game/story/warehouse_platform.dart';
 
 /// Story Quest Stage 2: Moonlit Rooftop Cityscape.
 class MoonlitRooftopGame extends FlameGame
-    with HasCollisionDetection, KeyboardEvents, TapCallbacks {
+    with HasCollisionDetection, KeyboardEvents, TapCallbacks, PointerMoveCallbacks {
   late final Spidey player;
   late final MinionWithGun gunMinion;
   final List<WebAnchorPoint> anchors = [];
   final List<WarehousePlatform> platforms = [];
+
+  Vector2? lastPointerScreenPosition;
+  Vector2? lastPointerWorldPosition;
 
   VoidCallback? onExitToMenu;
   VoidCallback? onRestartPart;
@@ -139,14 +142,14 @@ class MoonlitRooftopGame extends FlameGame
       groundLevel: mapHeight,
       isGodMode: false,
     );
-    // Part 2 mechanics: 3 Hearts life, no health regen, max 1.0s swing hold, shorter swing, shorter release, longer cooldown, higher skill shot
+    // Part 2 mechanics: 3 Hearts life, no health regen, responsive swing with screen-tap targeting
     player.maxHearts = 3;
     player.health = 3;
     player.allowHealthRegen = false;
-    player.maxWebDistanceOverride = 110.0;
-    player.maxSwingDuration = 1.0;
-    player.swingCooldownMax = 1.8;
-    player.swingReleaseFactor = 0.45;
+    player.maxWebDistanceOverride = 850.0;
+    player.maxSwingDuration = 2.5;
+    player.swingCooldownMax = 0.0;
+    player.swingReleaseFactor = 0.65;
     player.skillShotHeightOffset = 14.0;
     player.isGrounded = true;
     player.currentPlatform = platforms.first;
@@ -387,9 +390,46 @@ class MoonlitRooftopGame extends FlameGame
 
   void useSkill() => onSkill1Press();
 
+  @override
+  void onPointerMove(PointerMoveEvent event) {
+    super.onPointerMove(event);
+    lastPointerScreenPosition = event.localPosition.clone();
+    lastPointerWorldPosition = camera.globalToLocal(event.localPosition);
+  }
+
+  @override
+  void onTapDown(TapDownEvent event) {
+    super.onTapDown(event);
+    lastPointerScreenPosition = event.localPosition.clone();
+    final worldPoint = camera.globalToLocal(event.localPosition);
+    lastPointerWorldPosition = worldPoint.clone();
+    // Tap anywhere on screen to swing directly to where clicked
+    player.shootWeb(worldPoint);
+  }
+
+  @override
+  void onTapUp(TapUpEvent event) {
+    super.onTapUp(event);
+    if (player.state == SpideyState.swinging) {
+      player.releaseWeb(withBoost: true);
+    }
+  }
+
+  @override
+  void onTapCancel(TapCancelEvent event) {
+    super.onTapCancel(event);
+    if (player.state == SpideyState.swinging) {
+      player.releaseWeb(withBoost: true);
+    }
+  }
+
   void onSwingDown() {
     if (player.state != SpideyState.swinging) {
-      _attachNearestWebAnchor();
+      if (lastPointerWorldPosition != null) {
+        player.shootWeb(lastPointerWorldPosition!);
+      } else {
+        _attachNearestWebAnchor();
+      }
     }
   }
 
@@ -404,7 +444,11 @@ class MoonlitRooftopGame extends FlameGame
       player.releaseWeb(withBoost: true);
       return;
     }
-    _attachNearestWebAnchor();
+    if (lastPointerWorldPosition != null) {
+      player.shootWeb(lastPointerWorldPosition!);
+    } else {
+      _attachNearestWebAnchor();
+    }
   }
 
   void _attachNearestWebAnchor() {
@@ -418,7 +462,7 @@ class MoonlitRooftopGame extends FlameGame
       if (dy >= -20) continue; // Must be overhead
 
       final dist = math.sqrt(dx * dx + dy * dy);
-      if (dist < 20.0 || dist > 190.0) continue; // Shorter web reach for Part 2
+      if (dist < 20.0 || dist > 650.0) continue; // Reachable skyline anchors
 
       final isForward = (dx * dir) > -30.0;
       final score = dist - (isForward ? 70.0 : 0.0);

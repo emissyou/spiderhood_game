@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import 'package:spideyhood/game/services/story_progress_service.dart';
 import 'package:spideyhood/game/story/underground_harbor_game.dart';
-import 'package:spideyhood/game/ui/harbor_screen.dart';
 import 'package:spideyhood/game/ui/mode_select_screen.dart';
 import 'package:spideyhood/game/ui/story_intro_screen.dart';
 import 'package:spideyhood/game/ui/underground_harbor_hud.dart';
@@ -45,7 +44,7 @@ class _UndergroundHarborScreenState extends State<UndergroundHarborScreen> {
       if (mounted) {
         Navigator.of(context).pushReplacement(
           PageRouteBuilder(
-            pageBuilder: (context, anim1, anim2) => const HarborScreen(isFinalBossShowdown: true),
+            pageBuilder: (context, anim1, anim2) => const StoryPart7Screen(),
             transitionsBuilder: (context, anim1, anim2, child) {
               return FadeTransition(opacity: anim1, child: child);
             },

@@ -92,10 +92,10 @@ void main() {
       expect(game.player.allowHealthRegen, isFalse);
       expect(game.player.isGrounded, isTrue);
       expect(game.player.currentPlatform, equals(game.platforms[0]));
-      expect(game.player.swingCooldownMax, equals(1.8));
-      expect(game.player.swingReleaseFactor, equals(0.45));
-      expect(game.player.maxSwingDuration, equals(1.0));
-      expect(game.player.maxWebDistanceOverride, equals(110.0));
+      expect(game.player.swingCooldownMax, equals(0.0));
+      expect(game.player.swingReleaseFactor, equals(0.65));
+      expect(game.player.maxSwingDuration, equals(2.5));
+      expect(game.player.maxWebDistanceOverride, equals(850.0));
       expect(game.player.skillShotHeightOffset, equals(14.0));
     });
 
@@ -352,20 +352,22 @@ void main() {
       }
     });
 
-    test('Spidey web swing automatically releases after 1.0 second hold limit', () async {
+    test('Spidey web swing automatically releases after maxSwingDuration hold limit', () async {
       final game = MoonlitRooftopGame();
       game.onGameResize(Vector2(800, 600));
       await game.onLoad();
 
-      game.onSwingDown();
+      // Put Spidey in air so he swings freely without ground collision
+      game.player.position.setValues(150, 280);
+      game.player.shootWeb(Vector2(150, 100));
       expect(game.player.webAnchor, isNotNull);
 
-      // Advance by 0.5s - still swinging
-      game.update(0.5);
+      // Advance by 1.0s - still swinging
+      game.update(1.0);
       expect(game.player.webAnchor, isNotNull);
 
-      // Advance past 1.0s total - auto-cuts swing!
-      game.update(0.55);
+      // Advance past 2.5s total - auto-cuts swing!
+      game.update(1.6);
       expect(game.player.webAnchor, isNull);
     });
 

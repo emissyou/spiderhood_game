@@ -60,10 +60,9 @@ class _HarborScreenState extends State<HarborScreen> {
     };
     _game.onMissionComplete = () async {
       if (widget.isFinalBossShowdown) {
-        await StoryProgressService.instance.completePart5();
         if (mounted) {
           Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const ModeSelectScreen()),
+            MaterialPageRoute(builder: (_) => const StoryPart8Screen()),
           );
         }
       } else {

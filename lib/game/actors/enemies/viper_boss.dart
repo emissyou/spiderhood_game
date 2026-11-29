@@ -128,8 +128,6 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
   final List<Sprite> _skillSprites = [];
   final List<Sprite> _flyIdleSprites = [];
   final List<Sprite> _flyingSprites = [];
-  Sprite? _attackEffectSprite;
-  Sprite? _skill2Sprite;
   Sprite? _hurtSprite;
   Sprite? _defeatedSprite;
   Sprite? _webOverlaySprite;
@@ -306,14 +304,6 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
         _flyingSprites.add(s);
       } catch (_) {}
     }
-
-    try {
-      _attackEffectSprite = await Sprite.load('story/enemy/boss/enchance_boss/attack_effect/1.png');
-    } catch (_) {}
-
-    try {
-      _skill2Sprite = await Sprite.load('story/enemy/boss/enchance_boss/skill_2/1.png');
-    } catch (_) {}
   }
 
   /// Called when Spider-Man makes his first movement/action after the cutscene.
@@ -420,7 +410,7 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
   void evolveToFlyingBoss() {
     hasEvolved = true;
     isFlying = true;
-    showBuffEffect = true;
+    showBuffEffect = false; // User requested: remove the buff effect glowing at its back when enhanced flying boss
     bossState = BossState.combat;
     animPose = BossAnimPose.flyIdle;
     flyAltitudeY = groundLevel - 160.0;
@@ -470,9 +460,10 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
   /// Fire a long-distance energy blast (Skill 1 on ground or flying shooting attack)
   void _shootBossEnergyBlast({bool isHeavy = false, Vector2? targetPos}) {
     if (parent == null) return;
+    // Spawn trajectory directly aligned with the boss's hand / extended arm (never at feet)
     final spawnPos = Vector2(
-      position.x + (patrolDirection * (size.x * 0.5 + 16.0)),
-      position.y - (size.y * 0.55),
+      position.x + (patrolDirection * (size.x * 0.5 + 24.0)),
+      position.y - (isFlying ? (size.y * 0.72) : (size.y * 0.65)),
     );
     final blast = BossEnergyBlast(
       position: spawnPos,
@@ -982,8 +973,8 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
       HexShieldRenderer.renderBubble(
         canvas: canvas,
         center: Offset(0, -size.y * 0.5),
-        width: size.x * 1.55,
-        height: size.y * 1.25,
+        width: size.x * 1.9,
+        height: size.y * 1.35,
         animTime: _buffAnimTimer,
         primaryColor: const Color(0xFF00E5FF),
       );
@@ -992,7 +983,8 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
     // 2. High-Tech Cyber Boss Buff / Rage Aura (Reference: Image 3)
     // Features multi-tier rotating cyber rune ground circles, ascending vertical flame beacon,
     // rising fiery embers, and energetic body backlight surge!
-    if ((hasTriggeredEnrage || showBuffEffect) && bossState != BossState.escaped) {
+    // Removed when enhanced flying boss is active per user request.
+    if ((hasTriggeredEnrage || showBuffEffect) && !isFlying && bossState != BossState.escaped) {
       CyberBuffEffect.renderBossBuff(
         canvas: canvas,
         groundCenter: Offset.zero,
@@ -1061,20 +1053,6 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
           position: Vector2(-drawW * 0.5, -size.y * 0.5 - (drawH * 0.5)),
           size: Vector2(drawW, drawH),
         );
-      }
-
-      // If active shoot effect is firing, overlay attack blast/muzzle flare
-      if (_flyingShootDuration > 0) {
-        final muzzleSprite = (_flyingShootCount % 3 == 0) ? _skill2Sprite : _attackEffectSprite;
-        if (muzzleSprite != null) {
-          final fxW = size.x * 0.9;
-          final fxH = size.y * 0.45;
-          muzzleSprite.render(
-            canvas,
-            position: Vector2(size.x * 0.25, -size.y * 0.60),
-            size: Vector2(fxW, fxH),
-          );
-        }
       }
 
       // Strictly return: NEVER fall back to ground idle, running, hurt, or punch sprites while airborne!

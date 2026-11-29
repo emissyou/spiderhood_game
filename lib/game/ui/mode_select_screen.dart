@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import '../services/audio_manager.dart';
 import '../services/story_progress_service.dart';
+import 'endless_survival_screen.dart';
 import 'harbor_screen.dart';
 import 'loading_screen.dart';
 import 'moonlit_rooftop_screen.dart';
 import 'pixel_widgets.dart';
 import 'story_intro_screen.dart';
-import 'survival_level_screen.dart';
 
 /// Pixelated Mode Selection Screen (Main Menu) offering Story Mode and Survival Mode.
 class ModeSelectScreen extends StatefulWidget {
@@ -64,7 +64,7 @@ class _ModeSelectScreenState extends State<ModeSelectScreen> {
         screen = const StoryPart3Screen();
         break;
       case 5:
-        screen = const HarborScreen(isFinalBossShowdown: true);
+        screen = const StoryPart7Screen();
         break;
       default:
         screen = const StoryIntroScreen();
@@ -582,123 +582,45 @@ class _ModeSelectScreenState extends State<ModeSelectScreen> {
                               ),
                             );
 
+                            final bestEndlessWave = StoryProgressService.instance.bestEndlessWave;
                             final survivalCard = _buildModeCard(
                               context: context,
-                              title: 'SURVIVAL MODE',
-                              badgeText: '3 LEVELS AVAILABLE',
-                              badgeColor: PixelColors.green,
+                              title: 'ENDLESS MODE',
+                              badgeText: 'BEST: WAVE $bestEndlessWave',
+                              badgeColor: const Color(0xFFFACC15),
                               badgeTextColor: Colors.black,
-                              icon: Icons.shield,
-                              accentColor: PixelColors.red,
+                              icon: Icons.all_inclusive,
+                              accentColor: const Color(0xFF00E5FF),
                               description:
-                                  'Battle relentless crime waves across Manhattan! Test your web reflexes, combat thugs, dodge cars, and aim for high scores.',
-                              features: const [
-                                '• Level 1: Sidewalk Patrol (Active)',
-                                '• Level 2: Rooftop Showdown',
-                                '• Level 3: Midtown Mayhem',
+                                  'Survive relentless waves of enemies across alternating battlegrounds! Shifting between Abandoned Warehouse and Manhattan Harbor each wave!',
+                              features: [
+                                '• Alternating Maps: Warehouse & Harbor',
+                                '• Dynamic Formations, Gunners & Bosses',
+                                '• Best Record: Wave $bestEndlessWave',
                               ],
-                              buttonText: 'ENTER SURVIVAL ▶',
-                              buttonColor: PixelColors.green,
-                              buttonTextColor: Colors.black,
+                              buttonText: 'ENTER ENDLESS SURVIVAL ▶',
+                              buttonColor: const Color(0xFF0284C7),
+                              buttonTextColor: Colors.white,
                               onPressed: () {
                                 AudioManager.instance.resumeBgmIfSuspended();
                                 Navigator.of(context).pushReplacement(
                                   MaterialPageRoute(
-                                    builder: (_) => const SurvivalLevelScreen(),
+                                    builder: (_) => const EndlessSurvivalScreen(),
                                   ),
                                 );
                               },
-                              extraWidget: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: PixelButton(
-                                          text: 'LEVEL 1 ▶',
-                                          color: PixelColors.green,
-                                          textColor: Colors.black,
-                                          fontSize: 7.5,
-                                          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 1),
-                                          onPressed: () {
-                                            AudioManager.instance.resumeBgmIfSuspended();
-                                            Navigator.of(context).pushReplacement(
-                                              MaterialPageRoute(builder: (_) => const SurvivalLevelScreen()),
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                      const SizedBox(width: 3),
-                                      Expanded(
-                                        child: PixelButton(
-                                          text: 'LEVEL 2 🔒',
-                                          color: Colors.white24,
-                                          textColor: Colors.white54,
-                                          fontSize: 7.5,
-                                          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 1),
-                                          onPressed: () {
-                                            AudioManager.instance.resumeBgmIfSuspended();
-                                            Navigator.of(context).pushReplacement(
-                                              MaterialPageRoute(builder: (_) => const SurvivalLevelScreen()),
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                      const SizedBox(width: 3),
-                                      Expanded(
-                                        child: PixelButton(
-                                          text: 'LEVEL 3 🔒',
-                                          color: Colors.white24,
-                                          textColor: Colors.white54,
-                                          fontSize: 7.5,
-                                          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 1),
-                                          onPressed: () {
-                                            AudioManager.instance.resumeBgmIfSuspended();
-                                            Navigator.of(context).pushReplacement(
-                                              MaterialPageRoute(builder: (_) => const SurvivalLevelScreen()),
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: PixelButton(
-                                          text: 'SELECT STAGES ❖',
-                                          color: PixelColors.green,
-                                          textColor: Colors.black,
-                                          fontSize: 8.0,
-                                          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                                          onPressed: () {
-                                            AudioManager.instance.resumeBgmIfSuspended();
-                                            Navigator.of(context).pushReplacement(
-                                              MaterialPageRoute(builder: (_) => const SurvivalLevelScreen()),
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Expanded(
-                                        child: PixelButton(
-                                          text: 'LEADERBOARD ★',
-                                          color: const Color(0xFF1E293B),
-                                          textColor: const Color(0xFF38BDF8),
-                                          fontSize: 8.0,
-                                          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                                          onPressed: () {
-                                            AudioManager.instance.resumeBgmIfSuspended();
-                                            Navigator.of(context).pushReplacement(
-                                              MaterialPageRoute(builder: (_) => const SurvivalLevelScreen()),
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
+                              extraWidget: PixelButton(
+                                text: 'START WAVE 1 ▶',
+                                color: const Color(0xFF22C55E),
+                                textColor: Colors.black,
+                                fontSize: 9.0,
+                                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                                onPressed: () {
+                                  AudioManager.instance.resumeBgmIfSuspended();
+                                  Navigator.of(context).pushReplacement(
+                                    MaterialPageRoute(builder: (_) => const EndlessSurvivalScreen()),
+                                  );
+                                },
                               ),
                             );
 

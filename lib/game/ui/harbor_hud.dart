@@ -604,10 +604,12 @@ class _HarborHudState extends State<HarborHud> {
                               ],
                             ),
                             const SizedBox(height: 10),
-                            const Text(
-                              'DEFEAT ALL REMAINING GUARDS\nAND FOLLOW THE BOSS!',
+                            Text(
+                              game.isFinalBossShowdown
+                                  ? 'DEFEAT VIPER WARLORD!\nEND THE THREAT ONCE AND FOR ALL!'
+                                  : 'DEFEAT ALL REMAINING GUARDS\nAND FOLLOW THE BOSS!',
                               textAlign: TextAlign.center,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,

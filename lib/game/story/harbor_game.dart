@@ -397,7 +397,8 @@ class HarborGame extends FlameGame
       hasTriggeredStory2_1 = true;
       hasTriggeredStory2_2 = true;
       hasUsedSkillToTriggerStory2_2 = true;
-      isMissionPopupActive = false;
+      isMissionPopupActive = true;
+      _missionPopupTimer = 0.0;
     } else {
       // 6. Normal Enemies (7 ViperGuards at blue arrows, moved down 7px lower to eliminate floating):
       final guardConfigs = [

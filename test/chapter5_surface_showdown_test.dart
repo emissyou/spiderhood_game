@@ -45,7 +45,7 @@ void main() {
       expect(boss.isFlying, isTrue);
       expect(boss.animPose, equals(BossAnimPose.flyIdle));
       expect(boss.position.y, equals(580.0 - 160.0));
-      expect(boss.showBuffEffect, isTrue);
+      expect(boss.showBuffEffect, isFalse); // Buff effect removed when flying per user request
     });
 
     test('Boss summons 1 Big Minion and 1 Normal Guard upon evolving into flight', () {
