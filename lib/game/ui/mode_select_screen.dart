@@ -532,15 +532,15 @@ class _ModeSelectScreenState extends State<ModeSelectScreen> {
                                             color: _getPartColor(p),
                                             textColor: p == 4 ? Colors.white : Colors.black,
                                             fontSize: 7.5,
-                                            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 1),
+                                            padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 1),
                                             onPressed: () => _launchPart(context, p),
                                           ),
                                         ),
-                                        if (p < 5) const SizedBox(width: 3),
+                                        if (p < 5) const SizedBox(width: 4),
                                       ],
                                     ],
                                   ),
-                                  const SizedBox(height: 4),
+                                  const SizedBox(height: 6),
                                   Row(
                                     children: [
                                       Expanded(
@@ -549,20 +549,20 @@ class _ModeSelectScreenState extends State<ModeSelectScreen> {
                                           text: 'CHOOSE PART (1, 2, OR 3) ❖',
                                           color: const Color(0xFF38BDF8),
                                           textColor: Colors.black,
-                                          fontSize: 8.0,
-                                          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                                          fontSize: 8.5,
+                                          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
                                           onPressed: () => _showStoryOptionsDialog(context),
                                         ),
                                       ),
-                                      const SizedBox(width: 4),
+                                      const SizedBox(width: 6),
                                       Expanded(
                                         flex: 4,
                                         child: PixelButton(
                                           text: 'RESTART STORY ↺',
                                           color: const Color(0xFFEF4444),
                                           textColor: Colors.white,
-                                          fontSize: 8.0,
-                                          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                                          fontSize: 8.5,
+                                          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
                                           onPressed: () async {
                                             AudioManager.instance.resumeBgmIfSuspended();
                                             await StoryProgressService.instance.resetStory();
@@ -593,10 +593,10 @@ class _ModeSelectScreenState extends State<ModeSelectScreen> {
                               accentColor: const Color(0xFF00E5FF),
                               description:
                                   'Survive relentless waves of enemies across alternating battlegrounds! Shifting between Abandoned Warehouse and Manhattan Harbor each wave!',
-                              features: [
+                              features: const [
                                 '• Alternating Maps: Warehouse & Harbor',
-                                '• Dynamic Formations, Gunners & Bosses',
-                                '• Best Record: Wave $bestEndlessWave',
+                                '• Story Formations, Gunners & Bosses',
+                                '• Beat the Waves & Set New Records',
                               ],
                               buttonText: 'ENTER ENDLESS SURVIVAL ▶',
                               buttonColor: const Color(0xFF0284C7),
@@ -609,35 +609,89 @@ class _ModeSelectScreenState extends State<ModeSelectScreen> {
                                   ),
                                 );
                               },
-                              extraWidget: PixelButton(
-                                text: 'START WAVE 1 ▶',
-                                color: const Color(0xFF22C55E),
-                                textColor: Colors.black,
-                                fontSize: 9.0,
-                                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-                                onPressed: () {
-                                  AudioManager.instance.resumeBgmIfSuspended();
-                                  Navigator.of(context).pushReplacement(
-                                    MaterialPageRoute(builder: (_) => const EndlessSurvivalScreen()),
-                                  );
-                                },
+                              extraWidget: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Row(
+                                    children: [
+                                      for (int w = 1; w <= 5; w++) ...[
+                                        Expanded(
+                                          child: PixelButton(
+                                            text: w == 5 ? 'W5 👑' : 'W$w ▶',
+                                            color: _getPartColor(w),
+                                            textColor: w == 4 ? Colors.white : Colors.black,
+                                            fontSize: 7.5,
+                                            padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 1),
+                                            onPressed: () {
+                                              AudioManager.instance.resumeBgmIfSuspended();
+                                              Navigator.of(context).pushReplacement(
+                                                MaterialPageRoute(builder: (_) => const EndlessSurvivalScreen()),
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                        if (w < 5) const SizedBox(width: 4),
+                                      ],
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        flex: 5,
+                                        child: PixelButton(
+                                          text: 'START WAVE 1 ▶',
+                                          color: const Color(0xFF22C55E),
+                                          textColor: Colors.black,
+                                          fontSize: 8.5,
+                                          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                                          onPressed: () {
+                                            AudioManager.instance.resumeBgmIfSuspended();
+                                            Navigator.of(context).pushReplacement(
+                                              MaterialPageRoute(builder: (_) => const EndlessSurvivalScreen()),
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        flex: 4,
+                                        child: PixelButton(
+                                          text: 'RECORD: W$bestEndlessWave 🏆',
+                                          color: const Color(0xFFF59E0B),
+                                          textColor: Colors.black,
+                                          fontSize: 8.5,
+                                          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                                          onPressed: () {
+                                            AudioManager.instance.resumeBgmIfSuspended();
+                                            Navigator.of(context).pushReplacement(
+                                              MaterialPageRoute(builder: (_) => const EndlessSurvivalScreen()),
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
                             );
 
                             if (isWide) {
-                              return Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(child: storyCard),
-                                  const SizedBox(width: 14),
-                                  Expanded(child: survivalCard),
-                                ],
+                              return IntrinsicHeight(
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Expanded(child: storyCard),
+                                    const SizedBox(width: 16),
+                                    Expanded(child: survivalCard),
+                                  ],
+                                ),
                               );
                             } else {
                               return Column(
                                 children: [
                                   storyCard,
-                                  const SizedBox(height: 12),
+                                  const SizedBox(height: 14),
                                   survivalCard,
                                 ],
                               );
@@ -674,17 +728,17 @@ class _ModeSelectScreenState extends State<ModeSelectScreen> {
     Widget? extraWidget,
   }) {
     return PixelContainer(
-      backgroundColor: const Color(0xFF161A2B),
+      backgroundColor: const Color(0xFF14192D),
       borderColor: accentColor,
-      borderWidth: 2.0,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      borderWidth: 2.5,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Icon(icon, color: accentColor, size: 20),
+              Icon(icon, color: accentColor, size: 22),
               PixelBadge(
                 text: badgeText,
                 color: badgeColor,
@@ -692,54 +746,55 @@ class _ModeSelectScreenState extends State<ModeSelectScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 8),
           Text(
             title,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 15,
+              fontSize: 16,
               fontWeight: FontWeight.w900,
               fontFamily: 'monospace',
-              letterSpacing: 1.1,
+              letterSpacing: 1.2,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
             description,
             style: const TextStyle(
               color: Colors.white70,
-              fontSize: 9.5,
+              fontSize: 10,
               fontFamily: 'monospace',
-              height: 1.25,
+              height: 1.35,
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 8),
           ...features.map(
             (f) => Padding(
-              padding: const EdgeInsets.only(bottom: 2),
+              padding: const EdgeInsets.only(bottom: 3),
               child: Text(
                 f,
                 style: TextStyle(
                   color: accentColor,
-                  fontSize: 8.5,
+                  fontSize: 9.5,
                   fontWeight: FontWeight.bold,
                   fontFamily: 'monospace',
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 6),
+          const Spacer(),
+          const SizedBox(height: 10),
           PixelButton(
             text: buttonText,
             color: buttonColor,
             textColor: buttonTextColor,
             isFullWidth: true,
-            fontSize: 10.5,
-            padding: const EdgeInsets.symmetric(vertical: 5),
+            fontSize: 11,
+            padding: const EdgeInsets.symmetric(vertical: 9),
             onPressed: onPressed,
           ),
           if (extraWidget != null) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
             extraWidget,
           ],
         ],

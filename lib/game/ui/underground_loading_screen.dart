@@ -112,122 +112,145 @@ class _UndergroundLoadingScreenState extends State<UndergroundLoadingScreen> {
     final pct = (_progress * 100).toInt().clamp(0, 100);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF030712),
+      backgroundColor: const Color(0xFF070F1E),
       body: Stack(
         children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: PixelContainer(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
-                backgroundColor: const Color(0xFF0F172A),
-                borderColor: const Color(0xFF38BDF8),
-                borderWidth: 2.5,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Chapter Badge
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444).withValues(alpha: 0.20),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: const Color(0xFFEF4444), width: 1.2),
-                      ),
-                      child: const Text(
-                        'STORY MODE • CHAPTER 4',
-                        style: TextStyle(
-                          color: Color(0xFFEF4444),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                          fontFamily: 'monospace',
-                          letterSpacing: 1.5,
+          // Background ambient art
+          Positioned.fill(
+            child: Opacity(
+              opacity: 0.16,
+              child: Image.asset(
+                'assets/images/environment/underground_harbor.png',
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => const SizedBox(),
+              ),
+            ),
+          ),
+
+          // Vignette gradient
+          Positioned.fill(
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.black.withValues(alpha: 0.70),
+                    Colors.transparent,
+                    Colors.black.withValues(alpha: 0.85),
+                  ],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+              ),
+            ),
+          ),
+
+          // Main Center Content
+          SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // Chapter Badge
+                      PixelContainer(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        backgroundColor: const Color(0xFF0F172A),
+                        borderColor: const Color(0xFFEF4444),
+                        borderWidth: 2,
+                        child: const Text(
+                          'STORY MODE • CHAPTER 4',
+                          style: TextStyle(
+                            color: Color(0xFFEF4444),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.5,
+                            fontFamily: 'monospace',
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
+                      const SizedBox(height: 16),
 
-                    // Title
-                    const Text(
-                      'UNDERGROUND FACILITY',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        fontFamily: 'monospace',
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'BOSS SHOWDOWN: VIPER WARLORD',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Color(0xFFFACC15),
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'monospace',
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0284C7).withValues(alpha: 0.20),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: const Color(0xFF38BDF8), width: 1.0),
-                      ),
-                      child: const Text(
-                        'MISSION: DEFEAT ALL ENEMIES AND PROCEED INTO DEEPER FLOOR',
+                      // Map Name Title
+                      const Text(
+                        'UNDERGROUND HARBOR\nFACILITY',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: Color(0xFF38BDF8),
-                          fontSize: 9,
+                          color: Colors.white,
+                          fontSize: 26,
                           fontWeight: FontWeight.w900,
-                          fontFamily: 'monospace',
-                          letterSpacing: 0.6,
+                          letterSpacing: 2.0,
+                          height: 1.2,
+                          shadows: [
+                            Shadow(color: Color(0xFFEF4444), offset: Offset(2, 2), blurRadius: 8),
+                          ],
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 14),
+                      const SizedBox(height: 8),
 
-                    // Progress Bar
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: _progress.clamp(0.0, 1.0),
-                        minHeight: 12,
-                        backgroundColor: Colors.black45,
-                        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF38BDF8)),
+                      const Text(
+                        '★ BOSS SHOWDOWN: VIPER WARLORD ★',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Color(0xFFFACC15),
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'monospace',
+                          letterSpacing: 1.0,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
+                      const SizedBox(height: 24),
 
-                    // Percentage
-                    Text(
-                      '$pct%',
-                      style: const TextStyle(
-                        color: Color(0xFF38BDF8),
-                        fontSize: 14,
-                        fontWeight: FontWeight.w900,
-                        fontFamily: 'monospace',
+                      // Loading Progress Bar
+                      PixelProgressBar(
+                        progress: _progress,
+                        fillColor: const Color(0xFF38BDF8),
+                        totalSegments: 20,
+                        height: 16,
                       ),
-                    ),
-                    const SizedBox(height: 8),
+                      const SizedBox(height: 12),
 
-                    // Status Text
-                    Text(
-                      _statusText,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 9,
-                        fontFamily: 'monospace',
-                        height: 1.3,
+                      // Status & Percentage Row
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'STATUS: INFILTRATING...',
+                            style: TextStyle(
+                              color: Colors.white54,
+                              fontSize: 11,
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                          Text(
+                            '$pct%',
+                            style: const TextStyle(
+                              color: Color(0xFF38BDF8),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 14),
+
+                      // Step details ticker
+                      Text(
+                        _statusText,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: PixelColors.yellow,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'monospace',
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -4,10 +4,9 @@ import 'package:spideyhood/game/actors/enemies/viper_boss.dart';
 import 'package:spideyhood/game/actors/enemies/viper_guard.dart';
 import 'package:spideyhood/game/actors/player/spidey.dart';
 import 'package:spideyhood/game/services/audio_manager.dart';
-import 'package:spideyhood/game/services/story_progress_service.dart';
 import 'package:spideyhood/game/story/warehouse_game.dart';
+import 'package:spideyhood/game/ui/game_pause_dialog.dart';
 import 'package:spideyhood/game/ui/game_touch_controls.dart';
-import 'package:spideyhood/game/ui/moonlit_rooftop_screen.dart';
 import 'package:spideyhood/game/ui/pixel_widgets.dart';
 
 /// Interactive HUD and touch controls for Story Quest 1: The Abandoned Warehouse.
@@ -389,128 +388,30 @@ class _StoryQuestHudState extends State<StoryQuestHud> {
           // Story Menu & Game Over Dialog
           if (_isMenuOpen || game.player.health <= 0)
             Positioned.fill(
-              child: Container(
-                color: Colors.black87,
-                child: Center(
-                  child: SingleChildScrollView(
-                    child: PixelContainer(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-                      backgroundColor: const Color(0xFF0F172A),
-                      borderColor: game.player.health <= 0
-                          ? const Color(0xFFEF4444)
-                          : const Color(0xFF00F0FF),
-                      borderWidth: 2.5,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 380),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              game.player.health <= 0 ? 'MISSION FAILED' : 'PAUSED',
-                              style: TextStyle(
-                                color: game.player.health <= 0
-                                    ? const Color(0xFFEF4444)
-                                    : Colors.white,
-                                fontSize: 20,
-                                fontWeight: FontWeight.w900,
-                                fontFamily: 'monospace',
-                                letterSpacing: 1.5,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            const Text(
-                              'STORY MODE • PART 1: ABANDONED WAREHOUSE',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: Color(0xFF94A3B8),
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                fontFamily: 'monospace',
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                            const SizedBox(height: 18),
-                            if (game.player.health > 0) ...[
-                              PixelButton(
-                                text: 'RESUME MISSION ▶',
-                                color: const Color(0xFF00F0FF),
-                                textColor: Colors.black,
-                                fontSize: 12,
-                                onPressed: () {
-                                  setState(() {
-                                    _isMenuOpen = false;
-                                  });
-                                },
-                              ),
-                              const SizedBox(height: 10),
-                            ],
-                            PixelButton(
-                              text: 'RESTART THIS PART ↺',
-                              color: const Color(0xFFF59E0B),
-                              textColor: Colors.black,
-                              fontSize: 12,
-                              onPressed: () {
-                                game.onRestartPart?.call();
-                              },
-                            ),
-                            const SizedBox(height: 10),
-                            PixelButton(
-                              text: 'RESTART STORY FROM BEGINNING ↺',
-                              color: const Color(0xFFEF4444),
-                              textColor: Colors.white,
-                              fontSize: 11,
-                              onPressed: () {
-                                game.onRestartStory?.call();
-                              },
-                            ),
-                            const SizedBox(height: 10),
-                            PixelButton(
-                              text: game.player.activeGodMode
-                                  ? '⚡ GODMODE: ON (IMMORTAL)'
-                                  : '⚡ GODMODE: OFF',
-                              color: game.player.activeGodMode
-                                  ? const Color(0xFFF59E0B)
-                                  : Colors.white24,
-                              textColor: game.player.activeGodMode ? Colors.black : Colors.white70,
-                              fontSize: 11,
-                              onPressed: () {
-                                setState(() {
-                                  game.player.isGodMode = !game.player.activeGodMode;
-                                });
-                              },
-                            ),
-                            const SizedBox(height: 10),
-                            PixelButton(
-                              text: 'GO TO PART 2 (ROOFTOPS) ▶',
-                              color: const Color(0xFF38BDF8),
-                              textColor: Colors.black,
-                              fontSize: 11,
-                              onPressed: () async {
-                                AudioManager.instance.resumeBgmIfSuspended();
-                                await StoryProgressService.instance.saveProgress(2);
-                                if (context.mounted) {
-                                  Navigator.of(context).pushReplacement(
-                                    MaterialPageRoute(builder: (_) => const MoonlitRooftopScreen()),
-                                  );
-                                }
-                              },
-                            ),
-                            const SizedBox(height: 10),
-                            PixelButton(
-                              text: 'EXIT TO MAIN MENU ◀',
-                              color: Colors.white24,
-                              textColor: Colors.white,
-                              fontSize: 11,
-                              onPressed: () {
-                                game.onExitToMenu?.call();
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              child: GamePauseDialog(
+                title: game.player.health <= 0 ? 'MISSION FAILED' : 'STORY PAUSED',
+                subtitle: 'PART 1: THE ABANDONED WAREHOUSE',
+                isGameOver: game.player.health <= 0,
+                onResume: () {
+                  setState(() {
+                    _isMenuOpen = false;
+                  });
+                },
+                onRestartMission: () {
+                  game.onRestartPart?.call();
+                },
+                onRestartStory: () {
+                  game.onRestartStory?.call();
+                },
+                isGodMode: game.player.activeGodMode,
+                onToggleGodMode: () {
+                  setState(() {
+                    game.player.isGodMode = !game.player.activeGodMode;
+                  });
+                },
+                onExitToMenu: () {
+                  game.onExitToMenu?.call();
+                },
               ),
             ),
         ],

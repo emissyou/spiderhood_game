@@ -324,7 +324,9 @@ class _EndlessSurvivalHudState extends State<EndlessSurvivalHud> {
                         const SizedBox(height: 16),
                         PixelButton(
                           text: 'RESUME SURVIVAL ▶',
-                          color: const Color(0xFF22C55E),
+                          color: const Color(0xFF16A34A),
+                          isFullWidth: true,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
                           onPressed: () {
                             setState(() {
                               _isMenuOpen = false;
@@ -335,14 +337,18 @@ class _EndlessSurvivalHudState extends State<EndlessSurvivalHud> {
                         PixelButton(
                           text: 'RESTART SURVIVAL ↺',
                           color: const Color(0xFF0284C7),
+                          isFullWidth: true,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
                           onPressed: () {
                             widget.onRetry?.call();
                           },
                         ),
                         const SizedBox(height: 10),
                         PixelButton(
-                          text: 'MAIN MENU ⌂',
-                          color: const Color(0xFFEF4444),
+                          text: 'MAIN MENU ❖',
+                          color: const Color(0xFFDC2626),
+                          isFullWidth: true,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
                           onPressed: () {
                             widget.onExit?.call();
                           },
@@ -428,14 +434,18 @@ class _EndlessSurvivalHudState extends State<EndlessSurvivalHud> {
                         PixelButton(
                           text: 'PLAY AGAIN ↺',
                           color: const Color(0xFF0284C7),
+                          isFullWidth: true,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
                           onPressed: () {
                             widget.onRetry?.call();
                           },
                         ),
                         const SizedBox(height: 10),
                         PixelButton(
-                          text: 'MAIN MENU ⌂',
-                          color: const Color(0xFF334155),
+                          text: 'MAIN MENU ❖',
+                          color: const Color(0xFFDC2626),
+                          isFullWidth: true,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
                           onPressed: () {
                             widget.onExit?.call();
                           },

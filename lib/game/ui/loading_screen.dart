@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/audio_manager.dart';
-import 'comic_book_flip_background.dart';
 import 'mode_select_screen.dart';
 import 'pixel_widgets.dart';
 
@@ -104,9 +103,33 @@ class _LoadingScreenState extends State<LoadingScreen> {
       backgroundColor: const Color(0xFF0F111A),
       body: Stack(
         children: [
-          // Animated Comic Book Flip Background (flips through Story Parts 1-8 photos)
-          const Positioned.fill(
-            child: ComicBookFlipBackground(),
+          // Subtle Pixel Grid Background
+          Positioned.fill(
+            child: Opacity(
+              opacity: 0.15,
+              child: Image.asset(
+                'assets/images/environment/new_york_morning.png',
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => const SizedBox(),
+              ),
+            ),
+          ),
+
+          // Scanline / vignette atmosphere
+          Positioned.fill(
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.black.withValues(alpha: 0.65),
+                    Colors.transparent,
+                    Colors.black.withValues(alpha: 0.85),
+                  ],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+              ),
+            ),
           ),
 
           // Main Center Content
@@ -322,38 +345,7 @@ class _LoadingScreenState extends State<LoadingScreen> {
                         onPressed: _proceedToModeSelect,
                       )
                     else
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: Colors.black38,
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: Colors.white12, width: 1.5),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF38BDF8)),
-                              ),
-                            ),
-                            SizedBox(width: 10),
-                            Text(
-                              'LOADING ASSETS...',
-                              style: TextStyle(
-                                color: Color(0xFF94A3B8),
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                fontFamily: 'monospace',
-                                letterSpacing: 1.2,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      const SizedBox(height: 54),
                   ],
                 ),
               ),

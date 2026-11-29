@@ -30,10 +30,11 @@ class _BigMinionFrameData {
 /// Heavy Bruiser Enforcer Minion for Chapter 4 Underground Harbor.
 /// Features heavy punch combo, shockwave skill attack, and high resilience.
 class BigMinion extends PositionComponent with CollisionCallbacks, HasGameReference {
-  // Heavy juggernaut bruiser: 3x health tougher than before (2850 HP + 25% Juggernaut Armor)
+  // Heavy juggernaut bruiser: 2850 HP in story mode
   static const int maxHp = 2850;
-  int health = maxHp;
-  int get maxHealth => maxHp;
+  final int _maxHpOverride;
+  int health;
+  int get maxHealth => _maxHpOverride > 0 ? _maxHpOverride : maxHp;
 
   double patrolDirection = -1.0;
   final double patrolSpeed = 60.0;
@@ -119,7 +120,10 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
     this.standingOffsetY = 35.0,
     this.isAggroEnabled = true,
     this.onDefeated,
-  })  : originX = position.x,
+    int? customHp,
+  })  : _maxHpOverride = customHp ?? maxHp,
+        health = customHp ?? maxHp,
+        originX = position.x,
         super(
           position: position,
           size: size ?? Vector2(44, 76),
@@ -586,12 +590,12 @@ class BigMinion extends PositionComponent with CollisionCallbacks, HasGameRefere
     }
 
     // Health bar above head
-    if (!isDefeated && health < maxHp) {
+    if (!isDefeated && health < maxHealth) {
       final barW = size.x * 1.25;
       final barH = 5.0;
       final barX = -barW * 0.5;
       final barY = -size.y - 14.0;
-      final pct = (health / maxHp).clamp(0.0, 1.0);
+      final pct = (health / maxHealth).clamp(0.0, 1.0);
 
       canvas.drawRect(Rect.fromLTWH(barX, barY, barW, barH), _hpBg);
       canvas.drawRect(Rect.fromLTWH(barX, barY, barW * pct, barH), _hpFill);

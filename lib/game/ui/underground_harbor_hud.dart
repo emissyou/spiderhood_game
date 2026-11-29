@@ -2,8 +2,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:spideyhood/game/components/missile_weapon.dart';
+import 'package:spideyhood/game/services/story_progress_service.dart';
 import 'package:spideyhood/game/story/underground_harbor_game.dart';
+import 'package:spideyhood/game/ui/game_pause_dialog.dart';
 import 'package:spideyhood/game/ui/game_touch_controls.dart';
+import 'package:spideyhood/game/ui/story_intro_screen.dart';
 import 'package:spideyhood/game/ui/pixel_widgets.dart';
 
 /// HUD for Chapter 4 Underground Harbor Facility.
@@ -651,135 +654,67 @@ class _UndergroundHarborHudState extends State<UndergroundHarborHud> {
 
             // Pause Overlay Menu
             if (_isPaused)
-              _buildOverlayMenu(
-                title: 'MISSION PAUSED',
-                accentColor: const Color(0xFF38BDF8),
-                buttons: [
-                  _MenuBtn(
-                    text: 'RESUME MISSION',
-                    color: const Color(0xFF10B981),
-                    onTap: () {
-                      setState(() {
-                        _isPaused = false;
-                        game.paused = false;
-                      });
-                    },
-                  ),
-                  _MenuBtn(
-                    text: 'RETRY CHAPTER 4',
-                    color: const Color(0xFFF59E0B),
-                    onTap: () {
-                      setState(() {
-                        _isPaused = false;
-                        game.paused = false;
-                        game.restartMission();
-                      });
-                    },
-                  ),
-                  _MenuBtn(
-                    text: 'EXIT TO MAIN MENU',
-                    color: const Color(0xFFEF4444),
-                    onTap: () {
-                      game.onExitToMenu?.call();
-                    },
-                  ),
-                ],
+              Positioned.fill(
+                child: GamePauseDialog(
+                  title: 'STORY PAUSED',
+                  subtitle: 'PART 4: UNDERGROUND HARBOR FACILITY',
+                  onResume: () {
+                    setState(() {
+                      _isPaused = false;
+                      game.paused = false;
+                    });
+                  },
+                  onRestartMission: () {
+                    setState(() {
+                      _isPaused = false;
+                      game.paused = false;
+                      game.restartMission();
+                    });
+                  },
+                  onRestartStory: () async {
+                    await StoryProgressService.instance.resetStory();
+                    if (context.mounted) {
+                      Navigator.of(context).pushReplacement(
+                        MaterialPageRoute(builder: (_) => const StoryIntroScreen()),
+                      );
+                    }
+                  },
+                  isGodMode: player.activeGodMode,
+                  onToggleGodMode: () {
+                    setState(() {
+                      player.isGodMode = !player.activeGodMode;
+                    });
+                  },
+                  onExitToMenu: () {
+                    game.onExitToMenu?.call();
+                  },
+                ),
               ),
 
             // Defeated Overlay Menu
             if (player.isDefeated && !game.hasCompleted)
-              _buildOverlayMenu(
-                title: 'SPIDER-MAN DEFEATED',
-                accentColor: const Color(0xFFEF4444),
-                buttons: [
-                  _MenuBtn(
-                    text: 'RETRY CHAPTER 4',
-                    color: const Color(0xFFF59E0B),
-                    onTap: () {
-                      game.restartMission();
-                    },
-                  ),
-                  _MenuBtn(
-                    text: 'EXIT TO MAIN MENU',
-                    color: const Color(0xFFEF4444),
-                    onTap: () {
-                      game.onExitToMenu?.call();
-                    },
-                  ),
-                ],
+              Positioned.fill(
+                child: GamePauseDialog(
+                  title: 'MISSION FAILED',
+                  subtitle: 'PART 4: UNDERGROUND HARBOR FACILITY',
+                  isGameOver: true,
+                  onRestartMission: () {
+                    game.restartMission();
+                  },
+                  onRestartStory: () async {
+                    await StoryProgressService.instance.resetStory();
+                    if (context.mounted) {
+                      Navigator.of(context).pushReplacement(
+                        MaterialPageRoute(builder: (_) => const StoryIntroScreen()),
+                      );
+                    }
+                  },
+                  onExitToMenu: () {
+                    game.onExitToMenu?.call();
+                  },
+                ),
               ),
           ],
         );
   }
-
-  Widget _buildOverlayMenu({
-    required String title,
-    required Color accentColor,
-    required List<_MenuBtn> buttons,
-  }) {
-    return Container(
-      color: Colors.black87,
-      child: Center(
-        child: PixelContainer(
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-          backgroundColor: const Color(0xFF0F172A),
-          borderColor: accentColor,
-          borderWidth: 2.5,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 340),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: accentColor,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                    fontFamily: 'monospace',
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                for (final btn in buttons) ...[
-                  GestureDetector(
-                    onTap: btn.onTap,
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      margin: const EdgeInsets.only(bottom: 10),
-                      decoration: BoxDecoration(
-                        color: btn.color,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Center(
-                        child: Text(
-                          btn.text,
-                          style: const TextStyle(
-                            color: Colors.black,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w900,
-                            fontFamily: 'monospace',
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MenuBtn {
-  final String text;
-  final Color color;
-  final VoidCallback onTap;
-
-  _MenuBtn({required this.text, required this.color, required this.onTap});
 }

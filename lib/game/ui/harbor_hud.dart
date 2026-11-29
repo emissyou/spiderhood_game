@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:spideyhood/game/actors/enemies/viper_boss.dart';
 import 'package:spideyhood/game/services/audio_manager.dart';
 import 'package:spideyhood/game/story/harbor_game.dart';
+import 'package:spideyhood/game/ui/game_pause_dialog.dart';
 import 'package:spideyhood/game/ui/game_touch_controls.dart';
 import 'package:spideyhood/game/ui/mode_select_screen.dart';
 import 'package:spideyhood/game/ui/pixel_widgets.dart';
@@ -649,93 +650,40 @@ class _HarborHudState extends State<HarborHud> {
           // Pause / Story Menu Overlay
           if (_isMenuOpen || game.player.health <= 0)
             Positioned.fill(
-              child: Container(
-                color: Colors.black87,
-                child: Center(
-                  child: PixelContainer(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-                    backgroundColor: const Color(0xFF0F172A),
-                    borderColor: game.player.health <= 0 ? const Color(0xFFEF4444) : const Color(0xFF38BDF8),
-                    borderWidth: 3,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          game.player.health <= 0 ? 'MISSION FAILED' : 'STORY PAUSED',
-                          style: TextStyle(
-                            color: game.player.health <= 0 ? const Color(0xFFEF4444) : const Color(0xFF38BDF8),
-                            fontWeight: FontWeight.w900,
-                            fontSize: 18,
-                            letterSpacing: 2.0,
-                            fontFamily: 'monospace',
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        PixelButton(
-                          text: 'RESTART MISSION ↺',
-                          color: const Color(0xFF0284C7),
-                          onPressed: () {
-                            if (game.onRestartPart != null) {
-                              game.onRestartPart!();
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 10),
-                        PixelButton(
-                          text: 'RESTART STORY ↺',
-                          color: const Color(0xFFEA580C),
-                          onPressed: () {
-                            if (game.onRestartStory != null) {
-                              game.onRestartStory!();
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 10),
-                        if (game.player.health > 0) ...[
-                          PixelButton(
-                            text: 'RESUME GAME ▶',
-                            color: const Color(0xFF16A34A),
-                            onPressed: () {
-                              setState(() {
-                                _isMenuOpen = false;
-                              });
-                            },
-                          ),
-                          const SizedBox(height: 10),
-                        ],
-                        PixelButton(
-                          text: game.player.activeGodMode
-                              ? '⚡ GODMODE: ON (IMMORTAL)'
-                              : '⚡ GODMODE: OFF',
-                          color: game.player.activeGodMode
-                              ? const Color(0xFFF59E0B)
-                              : Colors.white24,
-                          textColor: game.player.activeGodMode ? Colors.black : Colors.white70,
-                          fontSize: 11,
-                          onPressed: () {
-                            setState(() {
-                              game.player.isGodMode = !game.player.activeGodMode;
-                            });
-                          },
-                        ),
-                        const SizedBox(height: 10),
-                        PixelButton(
-                          text: 'MAIN MENU ❖',
-                          color: const Color(0xFFD62828),
-                          onPressed: () {
-                            if (game.onExitToMenu != null) {
-                              game.onExitToMenu!();
-                            } else {
-                              Navigator.of(context).pushReplacement(
-                                MaterialPageRoute(builder: (_) => const ModeSelectScreen()),
-                              );
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              child: GamePauseDialog(
+                title: game.player.health <= 0 ? 'MISSION FAILED' : 'STORY PAUSED',
+                subtitle: 'PART 3: MANHATTAN HARBOR DOCKS',
+                isGameOver: game.player.health <= 0,
+                onResume: () {
+                  setState(() {
+                    _isMenuOpen = false;
+                  });
+                },
+                onRestartMission: () {
+                  if (game.onRestartPart != null) {
+                    game.onRestartPart!();
+                  }
+                },
+                onRestartStory: () {
+                  if (game.onRestartStory != null) {
+                    game.onRestartStory!();
+                  }
+                },
+                isGodMode: game.player.activeGodMode,
+                onToggleGodMode: () {
+                  setState(() {
+                    game.player.isGodMode = !game.player.activeGodMode;
+                  });
+                },
+                onExitToMenu: () {
+                  if (game.onExitToMenu != null) {
+                    game.onExitToMenu!();
+                  } else {
+                    Navigator.of(context).pushReplacement(
+                      MaterialPageRoute(builder: (_) => const ModeSelectScreen()),
+                    );
+                  }
+                },
               ),
             ),
         ],
