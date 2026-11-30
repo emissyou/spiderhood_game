@@ -95,6 +95,22 @@ class _EndlessSurvivalHudState extends State<EndlessSurvivalHud> {
                     fontFamily: 'monospace',
                   ),
                 ),
+                const SizedBox(height: 1),
+                Text(
+                  game.currentStage == EndlessWaveStage.skirmish
+                      ? 'STAGE: SKIRMISH'
+                      : (game.currentStage == EndlessWaveStage.gunnerTactical
+                          ? 'STAGE: GUNNER TACTICAL'
+                          : (game.currentStage == EndlessWaveStage.ambush
+                              ? 'STAGE: AMBUSH'
+                              : 'FINAL: VIPER BOSS')),
+                  style: const TextStyle(
+                    color: Color(0xFF38BDF8),
+                    fontSize: 7.5,
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'monospace',
+                  ),
+                ),
                 const SizedBox(height: 3),
 
                 // 2. Mission

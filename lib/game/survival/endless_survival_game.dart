@@ -13,13 +13,22 @@ import 'package:spideyhood/game/actors/player/spidey.dart';
 import 'package:spideyhood/game/components/pickup_drop.dart';
 import 'package:spideyhood/game/components/web_anchor_point.dart';
 import 'package:spideyhood/game/services/audio_manager.dart';
+import 'package:spideyhood/game/services/story_progress_service.dart';
 import 'package:spideyhood/game/story/harbor_background.dart';
+import 'package:spideyhood/game/story/harbor_game.dart';
 import 'package:spideyhood/game/story/warehouse_background.dart';
 import 'package:spideyhood/game/story/warehouse_platform.dart';
 
 enum EndlessMapType {
   warehouse,
   harbor,
+}
+
+enum EndlessWaveStage {
+  skirmish,
+  gunnerTactical,
+  ambush,
+  bossFinale,
 }
 
 /// Endless Wave Survival Game where the player fights relentless waves of enemies,
@@ -32,14 +41,20 @@ class EndlessSurvivalGame extends FlameGame
   final List<Component> activeEnemies = [];
   PositionComponent? currentBackground;
 
-  // Wave progression
+  // Wave & Stage progression
   int currentWave = 1;
+  EndlessWaveStage currentStage = EndlessWaveStage.skirmish;
   int totalEnemiesInWave = 0;
   int defeatedEnemiesInWave = 0;
   int totalEnemiesDefeated = 0;
   bool isWaveCleared = false;
   bool isTransitioningWave = false;
   bool isGameOver = false;
+
+  // Ambush timed reinforcement (spawns 3 reinforcements if not defeated in time)
+  double ambushReinforceTimer = 0.0;
+  bool hasAmbushReinforced = false;
+  static const double ambushReinforceThreshold = 8.0;
 
   EndlessMapType currentMap = EndlessMapType.warehouse;
 
@@ -64,6 +79,22 @@ class EndlessSurvivalGame extends FlameGame
   double currentMapHeight = 508.0;
   double currentGroundLevel = 496.0;
 
+  double get effectiveEnemyGround => currentMap == EndlessMapType.harbor
+      ? HarborGame.effectiveEnemyDockGround
+      : 496.0;
+
+  double get effectivePlayerGround => currentMap == EndlessMapType.harbor
+      ? HarborGame.effectiveDockGround
+      : 496.0;
+
+  double get enemyGroundLevel => currentMap == EndlessMapType.harbor
+      ? HarborGame.dockGroundLevel
+      : 496.0;
+
+  double get enemyStandingOffset => currentMap == EndlessMapType.harbor
+      ? HarborGame.enemyStandingLevelOffset
+      : 0.0;
+
   // Supply drops
   static const int maxActiveDrops = 3;
   double _dropSpawnTimer = 0.0;
@@ -81,14 +112,15 @@ class EndlessSurvivalGame extends FlameGame
       AudioManager.instance.playBgm();
     }
 
-    // 1. Initialize Player
+    // 1. Initialize Player: In endless mode, double player defense and health per user request!
     player = Spidey(
       position: Vector2(200, 496.0),
       groundLevel: 496.0,
       isGodMode: false,
     );
-    player.maxHearts = 5;
-    player.health = 5;
+    player.maxHearts = 10;
+    player.health = 10.0;
+    player.defenseMultiplier = 2.0;
     player.allowHealthRegen = true;
     player.maxWebDistanceOverride = 850.0;
     player.swingCooldownMax = 0.0;
@@ -99,8 +131,8 @@ class EndlessSurvivalGame extends FlameGame
     // 2. Setup initial map (Wave 1: Abandoned Warehouse)
     _setupMap(EndlessMapType.warehouse);
 
-    // 3. Spawn first wave
-    _spawnWaveEnemies();
+    // 3. Spawn first wave using phased stage progression
+    _startWave();
 
     // 4. Initial Supply Drops
     _spawnDropAt(Vector2(400, currentGroundLevel), DropType.webFluid);
@@ -117,7 +149,8 @@ class EndlessSurvivalGame extends FlameGame
     return (screenHeight / targetHeight).clamp(0.9, 2.5);
   }
 
-  /// Sets up environment background, platforms, and sky anchors for the chosen map.
+  /// Sets up environment background, platforms, and sky anchors for the chosen map,
+  /// matching the exact coordinates, layers, and standing levels of story mode!
   void _setupMap(EndlessMapType mapType) {
     currentMap = mapType;
 
@@ -146,7 +179,7 @@ class EndlessSurvivalGame extends FlameGame
       currentBackground = bg;
       world.add(bg);
 
-      // Elevated Industrial Catwalks
+      // Elevated Industrial Catwalks matching story Warehouse
       final p1 = WarehousePlatform(position: Vector2(10, 320), size: Vector2(360, 20));
       final p2 = WarehousePlatform(position: Vector2(610, 365), size: Vector2(680, 20));
       platforms.addAll([p1, p2]);
@@ -154,211 +187,433 @@ class EndlessSurvivalGame extends FlameGame
       world.add(p2);
 
       // Web anchors along rafters
-      final rafterXs = [140.0, 320.0, 520.0, 720.0, 920.0, 1120.0, 1320.0, 1520.0, 1720.0, 1920.0];
+      final rafterXs = [140.0, 290.0, 460.0, 630.0, 800.0, 970.0, 1140.0, 1310.0, 1480.0, 1650.0, 1820.0, 1960.0];
       for (int i = 0; i < rafterXs.length; i++) {
-        final y = 115.0 + (i % 2 == 0 ? 0.0 : 25.0);
+        final y = 110.0 + (i % 2 == 0 ? 0.0 : 25.0);
         final a = WebAnchorPoint(position: Vector2(rafterXs[i], y));
         anchors.add(a);
         world.add(a);
       }
+
+      // Reposition and ground player safely in Warehouse
+      player.groundLevel = currentGroundLevel;
+      player.standingOffsetY = 0.0;
+      player.position = Vector2(200.0, currentGroundLevel);
+      player.velocity = Vector2.zero();
+      player.isGrounded = true;
+      player.state = SpideyState.idle;
     } else {
       // Map 2: Manhattan Harbor (2172 x 724)
-      currentMapWidth = HarborBackground.mapWidth;
-      currentMapHeight = HarborBackground.mapHeight;
-      currentGroundLevel = 631.0;
+      currentMapWidth = HarborGame.mapWidth;
+      currentMapHeight = HarborGame.mapHeight;
+      currentGroundLevel = HarborGame.effectiveDockGround;
 
       final bg = HarborBackground();
       bg.priority = -10;
       currentBackground = bg;
       world.add(bg);
 
-      // Container elevated platforms
-      final p1 = WarehousePlatform(position: Vector2(520, 571), size: Vector2(240, 20));
-      final p2 = WarehousePlatform(position: Vector2(980, 571), size: Vector2(220, 20));
-      final p3 = WarehousePlatform(position: Vector2(1440, 521), size: Vector2(240, 20));
-      platforms.addAll([p1, p2, p3]);
-      world.add(p1);
-      world.add(p2);
-      world.add(p3);
+      // Copy exact platform geometry from HarborGame (dock at 580, container stacks at 518/520/471)
+      platforms.addAll([
+        WarehousePlatform(
+          position: Vector2(0, HarborGame.dockGroundLevel),
+          size: Vector2(HarborGame.mapWidth, HarborGame.mapHeight - HarborGame.dockGroundLevel),
+          isVisible: false,
+          priority: 10,
+          label: 'MAIN WATERFRONT DOCK',
+        ),
+        WarehousePlatform(
+          position: Vector2(513, 518),
+          size: Vector2(166, 62),
+          isVisible: false,
+          priority: 10,
+          label: 'CONTAINER 1 (BLUE BOX)',
+        ),
+        WarehousePlatform(
+          position: Vector2(965, 520),
+          size: Vector2(119, 60),
+          isVisible: false,
+          priority: 10,
+          label: 'CONTAINER 2 (UNDER CRANE)',
+        ),
+        WarehousePlatform(
+          position: Vector2(1137, 518),
+          size: Vector2(57, 62),
+          isVisible: false,
+          priority: 10,
+          label: 'L1 LEFT STEP',
+        ),
+        WarehousePlatform(
+          position: Vector2(1194, 518),
+          size: Vector2(246, 62),
+          isVisible: false,
+          priority: 10,
+          label: 'L1 BASE (UNDER HIGHEST)',
+        ),
+        WarehousePlatform(
+          position: Vector2(1440, 518),
+          size: Vector2(34, 62),
+          isVisible: false,
+          priority: 10,
+          label: 'L1 CENTER GAP',
+        ),
+        WarehousePlatform(
+          position: Vector2(1474, 518),
+          size: Vector2(110, 62),
+          isVisible: false,
+          priority: 10,
+          label: 'L1 BASE (UNDER RED)',
+        ),
+        WarehousePlatform(
+          position: Vector2(1584, 518),
+          size: Vector2(157, 62),
+          isVisible: false,
+          priority: 10,
+          label: 'L1 RIGHT STEP',
+        ),
+        WarehousePlatform(
+          position: Vector2(1194, 471),
+          size: Vector2(390, 47),
+          isVisible: false,
+          priority: 12,
+          label: 'MERGED HIGHEST PLATFORM L2',
+        ),
+      ]);
 
-      // Web anchors across harbor crane trusses & overhead wires
-      final harborXs = [160.0, 360.0, 560.0, 780.0, 1000.0, 1220.0, 1440.0, 1660.0, 1880.0, 2040.0];
-      for (int i = 0; i < harborXs.length; i++) {
-        final y = 220.0 + (i % 2 == 0 ? 0.0 : 35.0);
-        final a = WebAnchorPoint(position: Vector2(harborXs[i], y));
+      for (final p in platforms) {
+        world.add(p);
+      }
+
+      // Web anchors across harbor crane trusses & overhead wires (exact copy of HarborGame)
+      final anchorCoordinates = [
+        Vector2(160, 240),
+        Vector2(370, 220),
+        Vector2(570, 230),
+        Vector2(770, 210),
+        Vector2(1000, 220),
+        Vector2(1240, 200),
+        Vector2(1480, 230),
+        Vector2(1700, 210),
+        Vector2(1920, 200),
+        Vector2(2080, 210),
+        Vector2(260, 120),
+        Vector2(700, 110),
+        Vector2(1150, 100),
+        Vector2(1580, 115),
+        Vector2(1980, 110),
+      ];
+      for (final pos in anchorCoordinates) {
+        final a = WebAnchorPoint(position: pos);
         anchors.add(a);
         world.add(a);
       }
-    }
 
-    // Reposition and ground player safely
-    player.groundLevel = currentGroundLevel;
-    player.position = Vector2(220.0, currentGroundLevel);
-    player.velocity = Vector2.zero();
-    player.isGrounded = true;
-    player.state = SpideyState.idle;
+      // Reposition and ground player safely on dock with harbor standing offset
+      player.groundLevel = HarborGame.dockGroundLevel;
+      player.standingOffsetY = HarborGame.standingLevelOffset;
+      player.position = Vector2(220.0, HarborGame.effectiveDockGround);
+      player.velocity = Vector2.zero();
+      player.isGrounded = true;
+      player.currentPlatform = platforms.first;
+      player.state = SpideyState.idle;
+    }
   }
 
-  /// Spawns a unique, scaled combination of enemies for the current wave.
-  void _spawnWaveEnemies() {
-    isWaveCleared = false;
-    defeatedEnemiesInWave = 0;
-
-    // Clean up any remaining previous enemies
+  void _clearActiveEnemies() {
     for (final e in activeEnemies) {
       e.removeFromParent();
     }
     activeEnemies.clear();
+  }
 
-    final enemiesToSpawn = <Component>[];
-    final ground = currentGroundLevel;
+  /// Initiates the phased multi-stage wave flow.
+  void _startWave() {
+    isWaveCleared = false;
+    defeatedEnemiesInWave = 0;
+    totalEnemiesInWave = 0;
+    _clearActiveEnemies();
+    _startSkirmishStage();
+  }
 
-    if (currentWave == 1) {
-      // Wave 1: Syndicate Enforcers (Minion Guard, Minion with Gun, Big Minion Brute)
-      totalEnemiesInWave = 3;
-      enemiesToSpawn.add(_createGuard(Vector2(650, ground), 110));
-      enemiesToSpawn.add(_createGunner(Vector2(1050, ground)));
-      enemiesToSpawn.add(_createBigMinion(Vector2(1450, ground), 80));
-    } else if (currentWave == 2) {
-      // Wave 2: 2 Minions + 1 Gunner + 1 Big Minion
-      totalEnemiesInWave = 4;
-      enemiesToSpawn.add(_createGuard(Vector2(600, ground), 110));
-      enemiesToSpawn.add(_createGunner(Vector2(950, ground)));
-      enemiesToSpawn.add(_createGuard(Vector2(1300, ground), 110));
-      enemiesToSpawn.add(_createBigMinion(Vector2(1650, ground), 80));
-    } else if (currentWave == 3) {
-      // Wave 3: Boss Encounter (Viper Boss + Big Minion + Minion with Gun)
-      totalEnemiesInWave = 3;
-      enemiesToSpawn.add(
-        ViperBoss(
-          position: Vector2(1000, ground),
-          groundLevel: ground,
-          standingOffsetY: currentMap == EndlessMapType.harbor ? 58.0 : 0.0,
-          initialBossState: BossState.combat,
-          escapesAtLowHealth: false,
-          isAggroEnabled: true,
-          canEvolveToFlying: false,
-          onDefeated: _onEnemyDefeated,
-        ),
-      );
-      enemiesToSpawn.add(_createBigMinion(Vector2(600, ground), 80));
-      enemiesToSpawn.add(_createGunner(Vector2(1500, ground)));
-    } else if (currentWave == 4) {
-      // Wave 4: 2 Big Minions + 2 Guards + 1 Gunner
-      totalEnemiesInWave = 5;
-      enemiesToSpawn.add(_createBigMinion(Vector2(600, ground), 80));
-      enemiesToSpawn.add(_createGuard(Vector2(950, ground), 100));
-      enemiesToSpawn.add(_createGunner(Vector2(1250, ground)));
-      enemiesToSpawn.add(_createGuard(Vector2(1550, ground), 100));
-      enemiesToSpawn.add(_createBigMinion(Vector2(1850, ground), 80));
-    } else if (currentWave % 3 == 0 || currentWave % 5 == 0) {
-      // Boss Waves (Wave 3, 5, 6, 9, 10...): Viper Boss + Big Minions + Gunner Squad!
-      final isEvolveAllowed = currentWave >= 6;
-      totalEnemiesInWave = 4;
-      enemiesToSpawn.add(
-        ViperBoss(
-          position: Vector2(1100, ground),
-          groundLevel: ground,
-          standingOffsetY: currentMap == EndlessMapType.harbor ? 58.0 : 0.0,
-          initialBossState: BossState.combat,
-          escapesAtLowHealth: false,
-          isAggroEnabled: true,
-          canEvolveToFlying: isEvolveAllowed,
-          onDefeated: _onEnemyDefeated,
-        ),
-      );
-      enemiesToSpawn.add(_createBigMinion(Vector2(700, ground), 80));
-      enemiesToSpawn.add(_createGunner(Vector2(1450, ground)));
-      enemiesToSpawn.add(_createGuard(Vector2(1750, ground), 100));
-    } else {
-      // Scaling dynamic waves: Rich mix of Big Minion, Minion with Gun, and Viper Guard!
-      final count = (4 + (currentWave * 0.55)).clamp(5, 10).toInt();
-      totalEnemiesInWave = count;
-      final step = (currentMapWidth - 500.0) / count;
-      for (int i = 0; i < count; i++) {
-        final posX = 400.0 + (i * step) + (_random.nextDouble() * 40.0 - 20.0);
-        if (i % 3 == 0) {
-          // Big minion heavy brute
-          enemiesToSpawn.add(_createBigMinion(Vector2(posX, ground), 80.0));
-        } else if (i % 3 == 1) {
-          // Minion with plasma gun
-          enemiesToSpawn.add(_createGunner(Vector2(posX, ground)));
+  /// STAGE 1: Skirmish (Wave 1: 3 enemies spawn).
+  void _startSkirmishStage() {
+    currentStage = EndlessWaveStage.skirmish;
+    final count = 3 + (currentWave - 1);
+    final isHarbor = (currentMap == EndlessMapType.harbor);
+
+    for (int i = 0; i < count; i++) {
+      Vector2 spawnPos;
+      if (isHarbor) {
+        if (i == 0) {
+          spawnPos = Vector2(650, effectiveEnemyGround);
+        } else if (i == 1) {
+          spawnPos = Vector2(1020, 520 + enemyStandingOffset);
+        } else if (i == 2) {
+          spawnPos = Vector2(1450, effectiveEnemyGround);
         } else {
-          // Viper syndicate guard minion
-          enemiesToSpawn.add(_createGuard(Vector2(posX, ground), 100.0));
+          spawnPos = Vector2(500.0 + (i * 240.0), effectiveEnemyGround);
+        }
+      } else {
+        if (i == 0) {
+          spawnPos = Vector2(300, 320);
+        } else if (i == 1) {
+          spawnPos = Vector2(850, 365);
+        } else if (i == 2) {
+          spawnPos = Vector2(1450, 496.0);
+        } else {
+          spawnPos = Vector2(600.0 + (i * 220.0), 496.0);
         }
       }
-    }
 
-    for (final e in enemiesToSpawn) {
-      activeEnemies.add(e);
-      world.add(e);
+      if (i > 1 && currentWave >= 3 && i % 3 == 0) {
+        _spawnEnemy(_createBigMinion(spawnPos, 80));
+      } else {
+        _spawnEnemy(_createGuard(spawnPos, 100));
+      }
     }
 
     onWaveChanged?.call();
   }
 
+  /// STAGE 2: Gunner Tactical (When 3 are defeated, 1 Minion with gun + 1 normal enemy spawn).
+  void _startGunnerStage() {
+    currentStage = EndlessWaveStage.gunnerTactical;
+    final gunnerCount = 1 + ((currentWave - 1) ~/ 2);
+    final normalCount = 1 + (currentWave - 1);
+    final isHarbor = (currentMap == EndlessMapType.harbor);
+
+    // Spawn Gunner(s) on tactical elevated position
+    for (int g = 0; g < gunnerCount; g++) {
+      final gunnerPos = isHarbor
+          ? (g == 0
+              ? Vector2(1020, 520 + enemyStandingOffset)
+              : Vector2(1380, 471 + enemyStandingOffset))
+          : (g == 0
+              ? Vector2(950, 365)
+              : Vector2(1500, 496.0));
+      _spawnEnemy(_createGunner(gunnerPos));
+    }
+
+    // Spawn Normal / Brute minions
+    for (int n = 0; n < normalCount; n++) {
+      final normalPos = isHarbor
+          ? Vector2(600.0 + (n * 320.0), effectiveEnemyGround)
+          : Vector2(650.0 + (n * 300.0), 496.0);
+      if (n == 0 && currentWave >= 2) {
+        _spawnEnemy(_createBigMinion(normalPos, 80));
+      } else {
+        _spawnEnemy(_createGuard(normalPos, 110));
+      }
+    }
+
+    onWaveChanged?.call();
+  }
+
+  /// STAGE 3: Ambush (3 enemies spawn again, and if not defeated after a few seconds, 3 reinforcements spawn).
+  void _startAmbushStage() {
+    currentStage = EndlessWaveStage.ambush;
+    ambushReinforceTimer = 0.0;
+    hasAmbushReinforced = false;
+    final count = 3 + (currentWave - 1);
+    final isHarbor = (currentMap == EndlessMapType.harbor);
+
+    for (int i = 0; i < count; i++) {
+      final spawnPos = isHarbor
+          ? Vector2(550.0 + (i * 280.0), effectiveEnemyGround)
+          : Vector2(500.0 + (i * 280.0), 496.0);
+      if (i % 2 == 1 && currentWave >= 2) {
+        _spawnEnemy(_createBigMinion(spawnPos, 80));
+      } else {
+        _spawnEnemy(_createGuard(spawnPos, 110));
+      }
+    }
+
+    onWaveChanged?.call();
+  }
+
+  /// Spawns 3 reinforcement enemies if the player hasn't defeated the ambush in time.
+  void _spawnAmbushReinforcements() {
+    final isHarbor = (currentMap == EndlessMapType.harbor);
+    final positions = isHarbor
+        ? [
+            Vector2(450, effectiveEnemyGround),
+            Vector2(1100, effectiveEnemyGround),
+            Vector2(1650, effectiveEnemyGround),
+          ]
+        : [
+            Vector2(400, 496.0),
+            Vector2(1000, 496.0),
+            Vector2(1600, 496.0),
+          ];
+
+    for (int i = 0; i < positions.length; i++) {
+      if (i == 1 && currentWave >= 2) {
+        _spawnEnemy(_createGunner(positions[i]));
+      } else {
+        _spawnEnemy(_createGuard(positions[i], 100));
+      }
+    }
+
+    onWaveChanged?.call();
+  }
+
+  /// STAGE 4: Boss Finale (The final encounter of each wave is the Viper Boss!).
+  void _startBossFinaleStage() {
+    currentStage = EndlessWaveStage.bossFinale;
+    final isHarbor = (currentMap == EndlessMapType.harbor);
+    final bossPos = isHarbor
+        ? Vector2(800, effectiveEnemyGround)
+        : Vector2(1050, 496.0);
+
+    final boss = _createBoss(bossPos);
+    _spawnEnemy(boss);
+
+    // Escort minions on higher waves
+    if (currentWave >= 3) {
+      final escortPos = isHarbor
+          ? Vector2(1350, effectiveEnemyGround)
+          : Vector2(1450, 496.0);
+      _spawnEnemy(_createGuard(escortPos, 100));
+    }
+    if (currentWave >= 4) {
+      final escort2Pos = isHarbor
+          ? Vector2(500, effectiveEnemyGround)
+          : Vector2(600, 496.0);
+      _spawnEnemy(_createGunner(escort2Pos));
+    }
+
+    onWaveChanged?.call();
+  }
+
+  void _spawnEnemy(Component enemy) {
+    totalEnemiesInWave++;
+    activeEnemies.add(enemy);
+    world.add(enemy);
+  }
+
   ViperGuard _createGuard(Vector2 pos, double range) {
-    return ViperGuard(
+    final isHarbor = currentMap == EndlessMapType.harbor;
+    late final ViperGuard guard;
+    guard = ViperGuard(
       position: pos,
       patrolRange: range,
-      groundLevel: currentGroundLevel,
-      standingOffsetY: currentMap == EndlessMapType.harbor ? 58.0 : 0.0,
-      onDefeated: _onEnemyDefeated,
+      groundLevel: isHarbor ? HarborGame.dockGroundLevel : currentGroundLevel,
+      standingOffsetY: isHarbor ? HarborGame.enemyStandingLevelOffset : 0.0,
+      onDefeated: () => _handleEnemyDefeated(guard),
     );
+    return guard;
   }
 
   MinionWithGun _createGunner(Vector2 pos) {
-    return MinionWithGun(
+    final isHarbor = currentMap == EndlessMapType.harbor;
+    late final MinionWithGun gunner;
+    gunner = MinionWithGun(
       position: pos,
-      groundLevel: currentGroundLevel,
+      groundLevel: isHarbor ? HarborGame.dockGroundLevel : currentGroundLevel,
       minPatrolX: math.max(100.0, pos.x - 120.0),
       maxPatrolX: math.min(currentMapWidth - 100.0, pos.x + 120.0),
-      standingOffsetY: currentMap == EndlessMapType.harbor ? 58.0 : 0.0,
+      standingOffsetY: isHarbor ? HarborGame.enemyStandingLevelOffset : 0.0,
       shootAcrossArena: true,
-      onDefeated: _onEnemyDefeated,
+      onDefeated: () => _handleEnemyDefeated(gunner),
     );
+    return gunner;
   }
 
   BigMinion _createBigMinion(Vector2 pos, double range) {
-    return BigMinion(
+    final isHarbor = currentMap == EndlessMapType.harbor;
+    late final BigMinion brute;
+    brute = BigMinion(
       position: pos,
       patrolRange: range,
-      groundLevel: currentGroundLevel,
-      standingOffsetY: currentMap == EndlessMapType.harbor ? 58.0 : 0.0,
-      customHp: 320,
-      onDefeated: _onEnemyDefeated,
+      groundLevel: isHarbor ? HarborGame.dockGroundLevel : currentGroundLevel,
+      standingOffsetY: isHarbor ? HarborGame.enemyStandingLevelOffset : 35.0,
+      customHp: 320 + (currentWave * 25),
+      onDefeated: () => _handleEnemyDefeated(brute),
     );
+    return brute;
   }
 
-  void _onEnemyDefeated() {
+  ViperBoss _createBoss(Vector2 pos) {
+    final isHarbor = currentMap == EndlessMapType.harbor;
+    late final ViperBoss boss;
+    boss = ViperBoss(
+      position: pos,
+      groundLevel: isHarbor ? HarborGame.dockGroundLevel : currentGroundLevel,
+      standingOffsetY: isHarbor ? HarborGame.enemyStandingLevelOffset : 0.0,
+      initialBossState: BossState.combat,
+      escapesAtLowHealth: false,
+      isAggroEnabled: true,
+      canEvolveToFlying: currentWave >= 2,
+      onDefeated: () => _handleEnemyDefeated(boss),
+    );
+    boss.health = 500 + (currentWave * 120);
+    return boss;
+  }
+
+  void _handleEnemyDefeated(Component enemy) {
+    activeEnemies.remove(enemy);
     defeatedEnemiesInWave++;
     totalEnemiesDefeated++;
     onWaveChanged?.call();
 
-    if (defeatedEnemiesInWave >= totalEnemiesInWave && !isWaveCleared) {
-      isWaveCleared = true;
-      AudioManager.instance.playWebShoot();
-      onWaveCleared?.call();
+    _checkStageAdvance();
+  }
+
+  void _checkStageAdvance() {
+    activeEnemies.removeWhere((c) => c.isRemoving || c.isRemoved);
+    if (activeEnemies.isEmpty && !isWaveCleared) {
+      switch (currentStage) {
+        case EndlessWaveStage.skirmish:
+          _startGunnerStage();
+          break;
+        case EndlessWaveStage.gunnerTactical:
+          _startAmbushStage();
+          break;
+        case EndlessWaveStage.ambush:
+          _startBossFinaleStage();
+          break;
+        case EndlessWaveStage.bossFinale:
+          _completeWave();
+          break;
+      }
     }
+  }
+
+  void _completeWave() {
+    isWaveCleared = true;
+    AudioManager.instance.playWebShoot();
+
+    // Persist new highest wave reached
+    StoryProgressService.instance.saveEndlessWave(currentWave);
+    StoryProgressService.instance.saveEndlessWave(currentWave + 1);
+
+    onWaveCleared?.call();
   }
 
   /// Called by the SquareMosaicTransition at midpoint (when screen is completely covered)
   /// to switch to the alternating map and spawn the next wave!
   void advanceToNextWave() {
     currentWave++;
+    StoryProgressService.instance.saveEndlessWave(currentWave);
+
     final nextMap = (currentWave % 2 == 1) ? EndlessMapType.warehouse : EndlessMapType.harbor;
     _setupMap(nextMap);
 
-    // Reward player: restore 2 hearts & web fluid
-    player.health = math.min(player.health + 2.0, player.effectiveMaxHealth.toDouble());
+    // Reward player: restore 3 hearts & web fluid
+    player.health = math.min(player.health + 3.0, player.effectiveMaxHealth.toDouble());
     player.webFluid = math.min(player.webFluid + 10.0, player.effectiveMaxWebFluid.toDouble());
 
     // Spawn regular map supply drops
-    _spawnDropAt(Vector2(currentMapWidth * 0.35, currentGroundLevel), DropType.webFluid);
-    _spawnDropAt(Vector2(currentMapWidth * 0.70, currentGroundLevel), DropType.heal);
+    _spawnDropAt(
+      Vector2(currentMapWidth * 0.35, currentGroundLevel - (currentMap == EndlessMapType.harbor ? 10.0 : 0.0)),
+      DropType.webFluid,
+    );
+    _spawnDropAt(
+      Vector2(currentMapWidth * 0.70, currentGroundLevel - (currentMap == EndlessMapType.harbor ? 10.0 : 0.0)),
+      DropType.heal,
+    );
 
-    _spawnWaveEnemies();
+    _startWave();
   }
 
   void _spawnDropAt(Vector2 pos, DropType type) {
@@ -394,6 +649,17 @@ class EndlessSurvivalGame extends FlameGame
       AudioManager.instance.playPunch();
       onGameOver?.call();
       return;
+    }
+
+    // Ambush timed reinforcement check: if player hasn't cleared ambush in time, spawn 3 more!
+    if (currentStage == EndlessWaveStage.ambush &&
+        !hasAmbushReinforced &&
+        activeEnemies.isNotEmpty) {
+      ambushReinforceTimer += dt;
+      if (ambushReinforceTimer >= ambushReinforceThreshold) {
+        hasAmbushReinforced = true;
+        _spawnAmbushReinforcements();
+      }
     }
 
     // Supply drop timer

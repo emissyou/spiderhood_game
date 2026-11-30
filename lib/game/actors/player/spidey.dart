@@ -178,6 +178,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
   double _currentSwingDuration = 0.0;
   double skillShotHeightOffset = 0.0;
   double? damagePerHitOverride;
+  double defenseMultiplier = 1.0; // Defense multiplier (e.g. 2.0 = double defense / half damage taken)
   double health = maxHealth.toDouble();
   bool get isDefeated => health <= 0;
   static const int maxWebFluid = 10;
@@ -202,7 +203,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
   // World bounds for current level/stage
   double groundLevel;
   final double worldWidth;
-  final double standingOffsetY;
+  double standingOffsetY;
 
   Spidey({
     required Vector2 position,
@@ -673,7 +674,8 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
     _invulnerableTimer = 0.90; // Invulnerability window for defense against rapid damage combos
     // Defense Up: Nano-spider suit absorbs incoming impact (enhanced hero durability)
     final double rawDamage = (amount >= 50 ? 1.0 : (amount >= 30 ? 0.80 : 0.50));
-    final double heartDamage = damagePerHitOverride ?? rawDamage;
+    final double baseHeartDamage = damagePerHitOverride ?? rawDamage;
+    final double heartDamage = baseHeartDamage / defenseMultiplier;
     health = math.max(0.0, health - heartDamage);
     AudioManager.instance.playPunch();
 

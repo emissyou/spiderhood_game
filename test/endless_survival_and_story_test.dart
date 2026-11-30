@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:spideyhood/game/actors/enemies/big_minion.dart';
+import 'package:spideyhood/game/actors/enemies/minion_with_gun.dart';
 import 'package:spideyhood/game/actors/enemies/viper_boss.dart';
+import 'package:spideyhood/game/actors/enemies/viper_guard.dart';
 import 'package:spideyhood/game/actors/player/spidey.dart';
 import 'package:spideyhood/game/components/hex_shield_renderer.dart';
 import 'package:spideyhood/game/services/audio_manager.dart';
@@ -133,41 +136,90 @@ void main() {
   });
 
   group('Endless Mode Alternating Waves & Square Mosaic Transition Tests', () {
-    test('EndlessSurvivalGame alternates between Warehouse and Harbor each wave', () async {
+    test('EndlessSurvivalGame has doubled stats, platforms, and 4-stage wave progression with boss finale', () async {
       final game = EndlessSurvivalGame();
       game.onGameResize(Vector2(800, 600));
       await game.onLoad();
 
-      // Wave 1: Abandoned Warehouse
+      // Doubled Player Health & Defense
+      expect(game.player.maxHearts, equals(10));
+      expect(game.player.health, equals(10.0));
+      expect(game.player.defenseMultiplier, equals(2.0));
+
+      // Defense cuts damage in half (50 base damage -> normally 1.0 heart damage -> 0.5 heart damage with defenseMultiplier 2.0)
+      game.player.takeDamage(50);
+      expect(game.player.health, equals(9.5));
+
+      // Wave 1: Abandoned Warehouse (exact platforms: catwalks at y=320 and y=365)
       expect(game.currentWave, equals(1));
       expect(game.currentMap, equals(EndlessMapType.warehouse));
       expect(game.currentGroundLevel, equals(496.0));
+      expect(game.platforms.length, equals(2));
+      expect(game.currentStage, equals(EndlessWaveStage.skirmish));
       expect(game.totalEnemiesInWave, equals(3));
+      expect(game.activeEnemies.length, equals(3));
 
-      // Advance to Wave 2: Manhattan Harbor
+      // STAGE 1 -> STAGE 2: Defeat 3 skirmish enemies -> spawns 1 Gunner and 1 Normal
+      final stage1Enemies = List.from(game.activeEnemies);
+      for (final e in stage1Enemies) {
+        if (e is ViperGuard) e.onDefeated?.call();
+      }
+      expect(game.currentStage, equals(EndlessWaveStage.gunnerTactical));
+      expect(game.activeEnemies.length, equals(2)); // 1 gunner + 1 normal
+      expect(game.activeEnemies.whereType<MinionWithGun>().length, equals(1));
+
+      // STAGE 2 -> STAGE 3: Defeat gunner tactical squad -> spawns 3 ambush enemies
+      final stage2Enemies = List.from(game.activeEnemies);
+      for (final e in stage2Enemies) {
+        if (e is ViperGuard) e.onDefeated?.call();
+        if (e is MinionWithGun) e.onDefeated?.call();
+      }
+      expect(game.currentStage, equals(EndlessWaveStage.ambush));
+      expect(game.activeEnemies.length, equals(3));
+
+      // STAGE 3 Timed Reinforcement: If ambush enemies not defeated within 8s, 3 more spawn!
+      expect(game.hasAmbushReinforced, isFalse);
+      game.update(8.1);
+      expect(game.hasAmbushReinforced, isTrue);
+      expect(game.activeEnemies.length, equals(6)); // 3 original + 3 reinforcements
+
+      // STAGE 3 -> STAGE 4: Defeat all ambush enemies -> triggers Boss Finale (Viper Boss)
+      final stage3Enemies = List.from(game.activeEnemies);
+      for (final e in stage3Enemies) {
+        if (e is ViperGuard) e.onDefeated?.call();
+        if (e is MinionWithGun) e.onDefeated?.call();
+        if (e is BigMinion) e.onDefeated?.call();
+      }
+      expect(game.currentStage, equals(EndlessWaveStage.bossFinale));
+      expect(game.activeEnemies.whereType<ViperBoss>().length, equals(1));
+
+      // Boss Defeated -> Wave Cleared!
+      final boss = game.activeEnemies.whereType<ViperBoss>().first;
+      boss.onDefeated?.call();
+      expect(game.isWaveCleared, isTrue);
+
+      // Advance to Wave 2: Manhattan Harbor (exact platforms matching story HarborGame)
       game.advanceToNextWave();
       expect(game.currentWave, equals(2));
       expect(game.currentMap, equals(EndlessMapType.harbor));
       expect(game.currentGroundLevel, equals(631.0));
-      expect(game.totalEnemiesInWave, equals(4));
+      expect(game.platforms.length, equals(9)); // waterfront dock + container stacks matching story mode
+      expect(game.currentStage, equals(EndlessWaveStage.skirmish));
+      expect(game.totalEnemiesInWave, equals(4)); // 3 + (2 - 1) = 4
 
       // Advance to Wave 3: Abandoned Warehouse
       game.advanceToNextWave();
       expect(game.currentWave, equals(3));
       expect(game.currentMap, equals(EndlessMapType.warehouse));
       expect(game.currentGroundLevel, equals(496.0));
+      expect(game.platforms.length, equals(2));
 
       // Advance to Wave 4: Manhattan Harbor
       game.advanceToNextWave();
       expect(game.currentWave, equals(4));
       expect(game.currentMap, equals(EndlessMapType.harbor));
       expect(game.currentGroundLevel, equals(631.0));
-
-      // Advance to Wave 5: Boss Wave in Warehouse
-      game.advanceToNextWave();
-      expect(game.currentWave, equals(5));
-      expect(game.currentMap, equals(EndlessMapType.warehouse));
-      expect(game.activeEnemies.whereType<ViperBoss>().length, equals(1));
+      expect(game.platforms.length, equals(9));
     });
 
     testWidgets('SquareMosaicTransitionOverlay displays transition and calls midpoint and finished callbacks',
