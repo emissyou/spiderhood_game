@@ -353,9 +353,9 @@ class HarborGame extends FlameGame
     world.add(player);
     world.add(SpideySpeechBubble());
 
-    // 5. Supply Drops on Harbor Platforms (Chapter 3: moved down around 15px)
-    _spawnDropAt(Vector2(595, 533), DropType.webFluid);
-    _spawnDropAt(Vector2(1528, 486), DropType.shield);
+    // 5. Supply Drops on Harbor Platforms (Chapter 3: moved down another 5px per user request)
+    _spawnDropAt(Vector2(595, 538), DropType.webFluid);
+    _spawnDropAt(Vector2(1528, 491), DropType.shield);
 
     if (isFinalBossShowdown) {
       // Final Showdown on Harbor Surface (Chapter 5)

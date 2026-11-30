@@ -155,9 +155,9 @@ class MoonlitRooftopGame extends FlameGame
     player.currentPlatform = platforms.first;
     world.add(player);
 
-    // 5. Initial Rooftop Supply Drops (No heal drops in Part 2!)
-    _spawnDropAt(Vector2(420, 536), DropType.webFluid);
-    _spawnDropAt(Vector2(1320, 491), DropType.shield);
+    // 5. Initial Rooftop Supply Drops (moved higher around 10px per user request)
+    _spawnDropAt(Vector2(420, 526), DropType.webFluid);
+    _spawnDropAt(Vector2(1320, 481), DropType.shield);
 
     // 6. Rooftop Patrol Guards on intermediate buildings (lowered by 15px onto rooftop parapets)
     final guardPositions = [
@@ -236,7 +236,7 @@ class MoonlitRooftopGame extends FlameGame
     final platIdx = _random.nextInt(platforms.length);
     final plat = platforms[platIdx];
     final dropX = plat.position.x + 30.0 + _random.nextDouble() * math.max(10.0, plat.size.x - 60.0);
-    final dropY = plat.position.y;
+    final dropY = plat.position.y - 10.0;
 
     final typeRoll = _random.nextInt(2);
     // In Part 2: No health regen drops! Only web fluid and shield
