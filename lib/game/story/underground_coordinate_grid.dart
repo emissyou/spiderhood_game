@@ -10,7 +10,7 @@ import 'package:spideyhood/game/story/underground_harbor_game.dart';
 class UndergroundCoordinateGrid extends Component with HasGameReference<UndergroundHarborGame> {
   bool isVisible;
 
-  UndergroundCoordinateGrid({this.isVisible = true, int priority = 30}) {
+  UndergroundCoordinateGrid({this.isVisible = false, int priority = 30}) {
     this.priority = priority;
   }
 

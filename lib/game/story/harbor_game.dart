@@ -353,20 +353,20 @@ class HarborGame extends FlameGame
     world.add(player);
     world.add(SpideySpeechBubble());
 
-    // 5. Supply Drops on Harbor Platforms (resting cleanly on top of platforms, lowered by 5px)
-    _spawnDropAt(Vector2(595, 523), DropType.webFluid);
-    _spawnDropAt(Vector2(1528, 476), DropType.shield);
+    // 5. Supply Drops on Harbor Platforms (Chapter 3: moved down around 15px)
+    _spawnDropAt(Vector2(595, 533), DropType.webFluid);
+    _spawnDropAt(Vector2(1528, 486), DropType.shield);
 
     if (isFinalBossShowdown) {
       // Final Showdown on Harbor Surface (Chapter 5)
       player.allowHealthRegen = true;
 
-      // Supply Drops resting cleanly across Harbor Surface Platforms and Dock
-      _spawnDropAt(Vector2(320, effectiveDockGround), DropType.heal);
-      _spawnDropAt(Vector2(595, 523), DropType.heal);
-      _spawnDropAt(Vector2(1020, 525), DropType.shield);
-      _spawnDropAt(Vector2(1380, 476), DropType.heal);
-      _spawnDropAt(Vector2(1850, effectiveDockGround), DropType.webFluid);
+      // Supply Drops in Chapter 5: ground floor moved up around 10, platforms moved down around 15
+      _spawnDropAt(Vector2(320, effectiveDockGround - 10.0), DropType.heal);
+      _spawnDropAt(Vector2(595, 533), DropType.heal);
+      _spawnDropAt(Vector2(1020, 535), DropType.shield);
+      _spawnDropAt(Vector2(1380, 486), DropType.heal);
+      _spawnDropAt(Vector2(1850, effectiveDockGround - 10.0), DropType.webFluid);
 
       firstGuard = ViperGuard(position: Vector2(-999, -999), groundLevel: dockGroundLevel);
       secondGuard = ViperGuard(position: Vector2(-999, -999), groundLevel: dockGroundLevel);
@@ -527,13 +527,16 @@ class HarborGame extends FlameGame
     camera.viewfinder.anchor = const Anchor(0.5, 0.65);
     camera.viewfinder.zoom = responsiveStreetZoom(size.y);
 
-    if (startAfterStory2_2) {
+    if (startAfterStory2_2 && !isFinalBossShowdown) {
+      if (!isFinalBossShowdown) {
       applyStartAfterStory2_2();
+    }
     }
   }
 
   /// When restarted after defeat, skip directly to the combat mission after Story 2.2
   void applyStartAfterStory2_2() {
+    if (isFinalBossShowdown) return;
     isCameraIntroActive = false;
     hasTriggeredStory2_1 = true;
     isStory2_1Active = false;
@@ -608,7 +611,9 @@ class HarborGame extends FlameGame
       onRestartPart!();
       return;
     }
-    applyStartAfterStory2_2();
+    if (!isFinalBossShowdown) {
+      applyStartAfterStory2_2();
+    }
   }
 
   /// When all initial harbor enemies die, spawn Wave 2 reinforcements:
@@ -862,7 +867,9 @@ class HarborGame extends FlameGame
     final platIdx = _random.nextInt(platforms.length);
     final plat = platforms[platIdx];
     final dropX = plat.position.x + 30.0 + _random.nextDouble() * math.max(10.0, plat.size.x - 60.0);
-    final dropY = plat.position.y == dockGroundLevel ? effectiveDockGround : (plat.position.y + 5.0);
+    final dropY = plat.position.y == dockGroundLevel
+        ? (effectiveDockGround - 10.0)
+        : (plat.position.y + 15.0);
 
     final typeRoll = _random.nextInt(3);
     final type = switch (typeRoll) {
@@ -891,7 +898,7 @@ class HarborGame extends FlameGame
       if (!_hasSpawnedEmergencyHeal && player.health <= (player.effectiveMaxHealth * 0.50)) {
         _hasSpawnedEmergencyHeal = true;
         final dropX = (player.position.x + (player.isFacingRight ? 90.0 : -90.0)).clamp(250.0, 1950.0);
-        _spawnDropAt(Vector2(dropX, effectiveDockGround), DropType.heal);
+        _spawnDropAt(Vector2(dropX, effectiveDockGround - 10.0), DropType.heal);
       }
 
       if (player.position.y >= mapHeight - 4.0 && player.state != SpideyState.swinging) {

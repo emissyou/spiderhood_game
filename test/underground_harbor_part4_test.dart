@@ -278,28 +278,28 @@ void main() {
       expect(find.text('PART 3 ▶'), findsOneWidget);
     });
 
-    test('All platforms in Part 4 are visible with labels and coordinate bounds', () async {
+    test('All platforms in Part 4 start hidden without guidelines and toggle visibility cleanly', () async {
       final game = UndergroundHarborGame();
       game.onGameResize(Vector2(800, 600));
       await game.onLoad();
 
       expect(game.platforms, isNotEmpty);
       for (final p in game.platforms) {
-        expect(p.isVisible, isTrue, reason: 'Platform ${p.label} should be visible');
+        expect(p.isVisible, isFalse, reason: 'Platform ${p.label} should be hidden without debug guidelines');
         expect(p.label, isNotNull, reason: 'Platform at ${p.position} should have a descriptive label');
       }
 
       // Test platform visibility toggle
       game.togglePlatforms();
-      expect(game.arePlatformsVisible, isFalse);
-      for (final p in game.platforms) {
-        expect(p.isVisible, isFalse);
-      }
-
-      game.togglePlatforms();
       expect(game.arePlatformsVisible, isTrue);
       for (final p in game.platforms) {
         expect(p.isVisible, isTrue);
+      }
+
+      game.togglePlatforms();
+      expect(game.arePlatformsVisible, isFalse);
+      for (final p in game.platforms) {
+        expect(p.isVisible, isFalse);
       }
     });
 

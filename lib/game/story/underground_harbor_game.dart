@@ -125,7 +125,7 @@ class UndergroundHarborGame extends FlameGame
     missionNoticeTimer = duration;
   }
 
-  bool arePlatformsVisible = true;
+  bool arePlatformsVisible = false;
   bool isFullFacilityView = false;
   final List<BigMinion> bigMinions = [];
   final List<ViperGuard> guards = [];
