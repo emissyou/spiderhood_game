@@ -92,10 +92,10 @@ void main() {
       expect(game.player.allowHealthRegen, isFalse);
       expect(game.player.isGrounded, isTrue);
       expect(game.player.currentPlatform, equals(game.platforms[0]));
-      expect(game.player.swingCooldownMax, equals(1.8));
-      expect(game.player.swingReleaseFactor, equals(0.45));
+      expect(game.player.swingCooldownMax, equals(0.0));
+      expect(game.player.swingReleaseFactor, equals(0.55));
       expect(game.player.maxSwingDuration, equals(1.0));
-      expect(game.player.maxWebDistanceOverride, equals(110.0));
+      expect(game.player.maxWebDistanceOverride, equals(850.0));
       expect(game.player.skillShotHeightOffset, equals(14.0));
     });
 
@@ -357,8 +357,8 @@ void main() {
       game.onGameResize(Vector2(800, 600));
       await game.onLoad();
 
-      // Put Spidey in air so he swings freely without ground collision (within 110px limit)
-      game.player.position.setValues(150, 180);
+      // Put Spidey in air so he swings freely without ground collision
+      game.player.position.setValues(150, 260);
       game.player.shootWeb(Vector2(150, 100));
       expect(game.player.webAnchor, isNotNull);
 

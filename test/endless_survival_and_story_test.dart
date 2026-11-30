@@ -50,11 +50,11 @@ void main() {
       game.onGameResize(Vector2(800, 600));
       await game.onLoad();
 
-      expect(game.player.maxWebDistanceOverride, equals(110.0));
-      expect(game.player.swingCooldownMax, equals(1.8));
+      expect(game.player.maxWebDistanceOverride, equals(850.0));
+      expect(game.player.swingCooldownMax, equals(0.0));
 
-      // Tap targeting within limited web reach
-      final screenTarget = Vector2(120, 340);
+      // Tap targeting anywhere on screen or near overhead anchors
+      final screenTarget = Vector2(250, 190);
       game.lastPointerWorldPosition = screenTarget;
       game.player.shootWeb(screenTarget);
 

@@ -72,9 +72,7 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
   double _attackTimer = 0.0;
   double _attackCooldown = 0.95;
   double _jumpCooldown = 0.0;
-  double _skillCooldown = 0.0;
-  double get skillCooldown => _skillCooldown;
-  set skillCooldown(double val) => _skillCooldown = val;
+  double skillCooldown = 0.0;
   double _webSlowTimer = 0.0;
   double _animTimer = 0.0;
   double _buffAnimTimer = 0.0;
@@ -529,7 +527,7 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
     if (_attackCooldown > 0) _attackCooldown -= dt;
     if (_jumpCooldown > 0) _jumpCooldown -= dt;
     if (_webSlowTimer > 0) _webSlowTimer -= dt;
-    if (_skillCooldown > 0) _skillCooldown -= dt;
+    if (skillCooldown > 0) skillCooldown -= dt;
 
     final speedFactor = _webSlowTimer > 0 ? 0.25 : 1.0;
 
@@ -771,11 +769,11 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
           }
 
         // At mid-long range (130px - 550px): Boss casts Skill 1 and shoots projectile long distance!
-        if (dx.abs() >= 130.0 && dx.abs() <= 550.0 && _skillCooldown <= 0 && isGrounded) {
+        if (dx.abs() >= 130.0 && dx.abs() <= 550.0 && skillCooldown <= 0 && isGrounded) {
           velocity.x = 0;
           animPose = BossAnimPose.skill;
           _attackTimer = 0.50;
-          _skillCooldown = hasTriggeredEnrage ? 3.0 : 4.5;
+          skillCooldown = hasTriggeredEnrage ? 3.0 : 4.5;
           _animTimer = 0.0;
           _animIndex = 0;
           _hurtTimer = 0.0;

@@ -146,10 +146,10 @@ class MoonlitRooftopGame extends FlameGame
     player.maxHearts = 3;
     player.health = 3;
     player.allowHealthRegen = false;
-    player.maxWebDistanceOverride = 110.0;
+    player.maxWebDistanceOverride = 850.0;
     player.maxSwingDuration = 1.0;
-    player.swingCooldownMax = 1.8;
-    player.swingReleaseFactor = 0.45;
+    player.swingCooldownMax = 0.0;
+    player.swingReleaseFactor = 0.55;
     player.skillShotHeightOffset = 14.0;
     player.isGrounded = true;
     player.currentPlatform = platforms.first;
@@ -403,8 +403,21 @@ class MoonlitRooftopGame extends FlameGame
     lastPointerScreenPosition = event.localPosition.clone();
     final worldPoint = camera.globalToLocal(event.localPosition);
     lastPointerWorldPosition = worldPoint.clone();
-    // Tap anywhere on screen to swing directly to where clicked
-    player.shootWeb(worldPoint);
+
+    // Check if player clicked near an overhead skyline anchor (within 130px)
+    WebAnchorPoint? closestAnchor;
+    double closestDist = 130.0;
+    for (final a in anchors) {
+      final d = (a.position - worldPoint).length;
+      if (d < closestDist) {
+        closestDist = d;
+        closestAnchor = a;
+      }
+    }
+
+    final target = closestAnchor?.position.clone() ?? worldPoint;
+    // Tap anywhere on screen or near anchor to swing directly
+    player.shootWeb(target);
   }
 
   @override
@@ -462,7 +475,7 @@ class MoonlitRooftopGame extends FlameGame
       if (dy >= -20) continue; // Must be overhead
 
       final dist = math.sqrt(dx * dx + dy * dy);
-      if (dist < 20.0 || dist > 190.0) continue; // Shorter web reach for Part 2 rooftop swinging
+      if (dist < 20.0 || dist > 650.0) continue; // Reachable skyline anchors
 
       final isForward = (dx * dir) > -30.0;
       final score = dist - (isForward ? 70.0 : 0.0);
