@@ -121,23 +121,24 @@ void main() {
       expect(spidey.skill1Cooldown, equals(0.0));
     });
 
-    test('Shield drop gives 1 second invulnerability, blocking damage', () {
+    test('Shield drop gives invulnerability that only expires when absorbing damage', () {
       final spidey = Spidey(position: Vector2(100, 496));
       expect(spidey.shieldTimer, equals(0.0));
 
-      // Activate shield (lasts exactly 1 second)
+      // Activate shield
       spidey.shieldTimer = 1.0;
+
+      // After 2.0s: still protected because no damage was taken
+      spidey.update(2.0);
+      expect(spidey.shieldTimer, equals(1.0));
+
+      // Shield blocks damage and is consumed!
       spidey.takeDamage(36);
       expect(spidey.health, equals(5)); // No health lost!
+      expect(spidey.shieldTimer, equals(0.0)); // Shield consumed on hit!
 
-      // After 0.5s: still protected
-      spidey.update(0.5);
-      spidey.takeDamage(36);
-      expect(spidey.health, equals(5));
-
-      // After 0.6s (total 1.1s): shield expired
+      // After invulnerability grace period expires (0.6s): now takes damage
       spidey.update(0.6);
-      expect(spidey.shieldTimer, equals(0.0));
       spidey.takeDamage(18);
       expect(spidey.health, equals(4.5)); // Now takes 0.5 damage with Defense Up
     });
@@ -227,7 +228,7 @@ void main() {
       expect(spidey.webFluid, equals(7.0));
     });
 
-    test('PickupDrop applies 1-second shield to player when collected', () async {
+    test('PickupDrop applies shield to player that only goes away when taking damage', () async {
       final spidey = Spidey(position: Vector2(100, 496));
       expect(spidey.shieldTimer, equals(0.0));
 
@@ -235,6 +236,16 @@ void main() {
       drop.onCollision({Vector2(100, 496)}, spidey);
 
       expect(spidey.shieldTimer, equals(1.0));
+
+      // Shield does NOT expire with time passing
+      spidey.update(5.0);
+      expect(spidey.shieldTimer, equals(1.0));
+
+      // Shield absorbs damage and is consumed
+      final hpBefore = spidey.health;
+      spidey.takeDamage(30);
+      expect(spidey.health, equals(hpBefore)); // Zero damage taken
+      expect(spidey.shieldTimer, equals(0.0)); // Shield consumed!
     });
 
     test('Random platform supply drops spawn on platforms and respect limit of max 3', () async {

@@ -159,31 +159,36 @@ void main() {
       expect(game.totalEnemiesInWave, equals(3));
       expect(game.activeEnemies.length, equals(3));
 
-      // STAGE 1 -> STAGE 2: Defeat 3 skirmish enemies -> spawns 1 Gunner and 1 Normal
+      // STAGE 1 -> STAGE 2: Defeat 3 skirmish enemies (including Big Minion) -> spawns 1 Gunner and 1 Big Minion
+      expect(game.activeEnemies.whereType<BigMinion>().length, equals(1));
       final stage1Enemies = List.from(game.activeEnemies);
       for (final e in stage1Enemies) {
         if (e is ViperGuard) e.onDefeated?.call();
+        if (e is BigMinion) e.onDefeated?.call();
       }
       expect(game.currentStage, equals(EndlessWaveStage.gunnerTactical));
-      expect(game.activeEnemies.length, equals(2)); // 1 gunner + 1 normal
-      expect(game.activeEnemies.whereType<MinionWithGun>().length, equals(1));
+      expect(game.activeEnemies.length, equals(2)); // 1 gunner + 1 brute
+      final gunner = game.activeEnemies.whereType<MinionWithGun>().first;
+      expect(gunner.hasShield, isFalse); // Enemies have no shield in endless mode
 
       // STAGE 2 -> STAGE 3: Defeat gunner tactical squad -> spawns 3 ambush enemies
       final stage2Enemies = List.from(game.activeEnemies);
       for (final e in stage2Enemies) {
         if (e is ViperGuard) e.onDefeated?.call();
         if (e is MinionWithGun) e.onDefeated?.call();
+        if (e is BigMinion) e.onDefeated?.call();
       }
       expect(game.currentStage, equals(EndlessWaveStage.ambush));
       expect(game.activeEnemies.length, equals(3));
+      expect(game.activeEnemies.whereType<BigMinion>().length, equals(1));
 
       // STAGE 3 Timed Reinforcement: If ambush enemies not defeated within 8s, 3 more spawn!
       expect(game.hasAmbushReinforced, isFalse);
       game.update(8.1);
       expect(game.hasAmbushReinforced, isTrue);
-      expect(game.activeEnemies.length, equals(6)); // 3 original + 3 reinforcements
+      expect(game.activeEnemies.length, equals(6)); // 3 original + 3 reinforcements (including brute)
 
-      // STAGE 3 -> STAGE 4: Defeat all ambush enemies -> triggers Boss Finale (Viper Boss)
+      // STAGE 3 -> STAGE 4: Defeat all ambush enemies -> triggers Boss Finale (Viper Boss + Big Minion)
       final stage3Enemies = List.from(game.activeEnemies);
       for (final e in stage3Enemies) {
         if (e is ViperGuard) e.onDefeated?.call();
@@ -192,10 +197,14 @@ void main() {
       }
       expect(game.currentStage, equals(EndlessWaveStage.bossFinale));
       expect(game.activeEnemies.whereType<ViperBoss>().length, equals(1));
+      expect(game.activeEnemies.whereType<BigMinion>().length, equals(1));
 
-      // Boss Defeated -> Wave Cleared!
-      final boss = game.activeEnemies.whereType<ViperBoss>().first;
-      boss.onDefeated?.call();
+      // Boss & Escort Defeated -> Wave Cleared!
+      final bossEnemies = List.from(game.activeEnemies);
+      for (final e in bossEnemies) {
+        if (e is ViperBoss) e.onDefeated?.call();
+        if (e is BigMinion) e.onDefeated?.call();
+      }
       expect(game.isWaveCleared, isTrue);
 
       // Advance to Wave 2: Manhattan Harbor (exact platforms matching story HarborGame)

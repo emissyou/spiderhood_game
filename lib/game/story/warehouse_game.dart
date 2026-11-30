@@ -132,9 +132,12 @@ class WarehouseGame extends FlameGame
       );
     }
 
-    // Initial tactical platform supply drops (left platform drop moved up 15px per user request)
+    // Tactical platform supply drops:
+    // Left platform (catwalk at y=320): drop resting at top at y = 305.0
     world.add(PickupDrop(position: Vector2(220, 305.0), type: DropType.webFluid, groundLevel: 305.0, startGrounded: true));
-    world.add(PickupDrop(position: Vector2(780, 365), type: DropType.heal, groundLevel: 365.0, startGrounded: true));
+    // Middle platform (catwalk bridge at y=365): Heart and Web Fluid drops resting at the top at the same level (y = 350.0)
+    world.add(PickupDrop(position: Vector2(740, 350.0), type: DropType.heal, groundLevel: 350.0, startGrounded: true));
+    world.add(PickupDrop(position: Vector2(850, 350.0), type: DropType.webFluid, groundLevel: 350.0, startGrounded: true));
 
     // 5. Boss: Viper Warlord meeting his minions on the center catwalk bridge (y = 365)
     boss = ViperBoss(
@@ -251,7 +254,7 @@ class WarehouseGame extends FlameGame
     final choice = _dropRandom.nextInt(3);
     final (x, y) = switch (choice) {
       0 => (30.0 + _dropRandom.nextDouble() * 300.0, 305.0),              // Left platform (10..370, y=305, moved up 15)
-      1 => (630.0 + _dropRandom.nextDouble() * 630.0, 365.0),             // Center bridge (610..1290, y=365)
+      1 => (630.0 + _dropRandom.nextDouble() * 630.0, 350.0),             // Center bridge (610..1290, y=350, resting at top)
       _ => (250.0 + _dropRandom.nextDouble() * 1500.0, warehouseFloorY),  // Floor
     };
 

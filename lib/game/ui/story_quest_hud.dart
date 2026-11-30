@@ -487,7 +487,7 @@ class _StoryQuestHudState extends State<StoryQuestHud> {
           const Icon(Icons.shield, color: Color(0xFFFACC15), size: 11),
           const SizedBox(width: 4),
           Text(
-            'SHIELD: ${player.shieldTimer.toStringAsFixed(1)}s',
+            'SHIELD: ACTIVE',
             style: const TextStyle(
               color: Color(0xFFFACC15),
               fontSize: 9,

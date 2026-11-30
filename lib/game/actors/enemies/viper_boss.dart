@@ -94,23 +94,28 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
   int _flyingShootCount = 0;
 
   // Chapter 5 Boss Web-Pull Grounding Mechanic
+  bool isBeingPulledDown = false;
+  double _pullDownTimer = 0.0;
+  static const double pullDownDuration = 1.0; // Smooth, slow pull down duration
+  double _pullStartY = 0.0;
   bool isGroundedByWeb = false;
   double webPullGroundedTimer = 0.0;
   double webPullCooldownTimer = 0.0;
   double get webPullCooldown => webPullCooldownTimer;
-  bool get canBePulledDown => isFlying && !isGroundedByWeb && webPullCooldownTimer <= 0;
+  bool get canBePulledDown => isFlying && !isGroundedByWeb && !isBeingPulledDown && webPullCooldownTimer <= 0;
 
-  /// Pull the flying boss down to the dock ground using web for 3 seconds
+  /// Hook and pull the flying boss down to the dock ground using web frame
   bool pullDownByWeb(Spidey player) {
     if (!canBePulledDown) return false;
-    isGroundedByWeb = true;
-    webPullGroundedTimer = 3.0; // Grounded and vulnerable for 3 seconds
-    webPullCooldownTimer = 5.0; // 5-second cooldown
+    isBeingPulledDown = true;
+    _pullDownTimer = 0.0;
+    _pullStartY = position.y;
+    webPullCooldownTimer = 6.0; // 6-second cooldown after pull
     velocity = Vector2.zero();
-    position.y = groundLevel; // Yanked down to the ground floor
     animPose = BossAnimPose.hurt;
     AudioManager.instance.playWebShoot();
-    AudioManager.instance.playPunch();
+
+    player.startBossPull(this);
     return true;
   }
 
@@ -368,6 +373,12 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
 
     if (health <= 0) {
       health = 0;
+      isBeingPulledDown = false;
+      isGroundedByWeb = false;
+      final player = parent?.children.whereType<Spidey>().firstOrNull;
+      if (player != null && player.isPullingBoss) {
+        player.stopBossPull();
+      }
       bossState = BossState.escaped;
       onDefeated?.call();
       removeFromParent();
@@ -643,6 +654,35 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
     // Web Pull Cooldown
     if (webPullCooldownTimer > 0) {
       webPullCooldownTimer -= dt;
+    }
+
+    // Active Web Pulling Animation (slowly pulling the boss down while covered in web)
+    if (isBeingPulledDown) {
+      _pullDownTimer += dt;
+      final progress = (_pullDownTimer / pullDownDuration).clamp(0.0, 1.0);
+      final eased = Curves.easeInOutCubic.transform(progress);
+      position.y = _pullStartY + (groundLevel - _pullStartY) * eased;
+      velocity = Vector2.zero();
+      animPose = BossAnimPose.hurt;
+
+      final player = parent?.children.whereType<Spidey>().firstOrNull;
+      if (player != null && player.isPullingBoss) {
+        player.webAnchor = position - Vector2(0, size.y * 0.5);
+      }
+
+      if (progress >= 1.0) {
+        position.y = groundLevel;
+        isBeingPulledDown = false;
+        isGroundedByWeb = true;
+        webPullGroundedTimer = 3.0; // Grounded and vulnerable on the floor for 3 seconds
+        AudioManager.instance.playPunch();
+
+        if (player != null && player.isPullingBoss) {
+          player.stopBossPull();
+        }
+      }
+      _updateAnimation(dt, 0.16);
+      return;
     }
 
     // 6.4. Chapter 5: Boss Grounded & Stunned by Web (Vulnerable to Spidey attacks)
@@ -1005,8 +1045,8 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
 
     // Render Enhanced Flying Boss sprites when airborne: ONLY flying idle or flying moving
     if (isFlying) {
-      if (isGroundedByWeb) {
-        // Grounded by web pull: show vulnerable hurt pose pinned by web
+      if (isGroundedByWeb || isBeingPulledDown) {
+        // Grounded or being pulled by web: show vulnerable hurt pose covered in web
         if (_hurtSprite != null) {
           final scale = size.y / _hurtData.scaleRefH;
           _hurtSprite!.render(

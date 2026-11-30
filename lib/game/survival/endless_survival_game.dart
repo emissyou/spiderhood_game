@@ -365,7 +365,8 @@ class EndlessSurvivalGame extends FlameGame
         }
       }
 
-      if (i > 1 && currentWave >= 3 && i % 3 == 0) {
+      // Ensure Big Minion spawns in skirmish starting from Wave 1!
+      if (i == 2 || (i > 2 && i % 2 == 0)) {
         _spawnEnemy(_createBigMinion(spawnPos, 80));
       } else {
         _spawnEnemy(_createGuard(spawnPos, 100));
@@ -394,12 +395,12 @@ class EndlessSurvivalGame extends FlameGame
       _spawnEnemy(_createGunner(gunnerPos));
     }
 
-    // Spawn Normal / Brute minions
+    // Spawn Normal / Brute minions (including Big Minion)
     for (int n = 0; n < normalCount; n++) {
       final normalPos = isHarbor
           ? Vector2(600.0 + (n * 320.0), effectiveEnemyGround)
           : Vector2(650.0 + (n * 300.0), 496.0);
-      if (n == 0 && currentWave >= 2) {
+      if (n == 0) {
         _spawnEnemy(_createBigMinion(normalPos, 80));
       } else {
         _spawnEnemy(_createGuard(normalPos, 110));
@@ -421,7 +422,7 @@ class EndlessSurvivalGame extends FlameGame
       final spawnPos = isHarbor
           ? Vector2(550.0 + (i * 280.0), effectiveEnemyGround)
           : Vector2(500.0 + (i * 280.0), 496.0);
-      if (i % 2 == 1 && currentWave >= 2) {
+      if (i == 1 || (i > 1 && i % 2 == 1)) {
         _spawnEnemy(_createBigMinion(spawnPos, 80));
       } else {
         _spawnEnemy(_createGuard(spawnPos, 110));
@@ -447,7 +448,9 @@ class EndlessSurvivalGame extends FlameGame
           ];
 
     for (int i = 0; i < positions.length; i++) {
-      if (i == 1 && currentWave >= 2) {
+      if (i == 0) {
+        _spawnEnemy(_createBigMinion(positions[i], 80));
+      } else if (i == 1 && currentWave >= 2) {
         _spawnEnemy(_createGunner(positions[i]));
       } else {
         _spawnEnemy(_createGuard(positions[i], 100));
@@ -468,14 +471,14 @@ class EndlessSurvivalGame extends FlameGame
     final boss = _createBoss(bossPos);
     _spawnEnemy(boss);
 
-    // Escort minions on higher waves
+    // Escort Big Minion brute alongside the boss
+    final escortPos = isHarbor
+        ? Vector2(1350, effectiveEnemyGround)
+        : Vector2(1450, 496.0);
+    _spawnEnemy(_createBigMinion(escortPos, 80));
+
+    // Additional escort on higher waves
     if (currentWave >= 3) {
-      final escortPos = isHarbor
-          ? Vector2(1350, effectiveEnemyGround)
-          : Vector2(1450, 496.0);
-      _spawnEnemy(_createGuard(escortPos, 100));
-    }
-    if (currentWave >= 4) {
       final escort2Pos = isHarbor
           ? Vector2(500, effectiveEnemyGround)
           : Vector2(600, 496.0);
@@ -514,6 +517,7 @@ class EndlessSurvivalGame extends FlameGame
       maxPatrolX: math.min(currentMapWidth - 100.0, pos.x + 120.0),
       standingOffsetY: isHarbor ? HarborGame.enemyStandingLevelOffset : 0.0,
       shootAcrossArena: true,
+      hasShield: false, // In endless remove the shield in all enemies per user request!
       onDefeated: () => _handleEnemyDefeated(gunner),
     );
     return gunner;

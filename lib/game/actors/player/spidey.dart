@@ -204,6 +204,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
   double groundLevel;
   final double worldWidth;
   double standingOffsetY;
+  bool isPullingBoss = false;
 
   Spidey({
     required Vector2 position,
@@ -331,9 +332,26 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
     }
   }
 
+  /// Hook and pull the flying boss down to the dock ground using web frame
+  void startBossPull(ViperBoss boss) {
+    isPullingBoss = true;
+    velocity = Vector2.zero();
+    isFacingRight = (boss.position.x >= position.x);
+    webAnchor = boss.position - Vector2(0, boss.size.y * 0.5);
+    webLength = (webAnchor! - position).length;
+    state = SpideyState.swinging; // Uses _webSwingSprite (player/swing/1.png - web holding/pulling frame)
+  }
+
+  /// Stop pulling when boss reaches the dock floor
+  void stopBossPull() {
+    isPullingBoss = false;
+    webAnchor = null;
+    state = SpideyState.idle;
+  }
+
   /// Run horizontally (-1.0 for left, 1.0 for right, 0.0 for stop)
   void move(double direction) {
-    if (isDefeated) {
+    if (isDefeated || isPullingBoss) {
       _moveInput = 0.0;
       return;
     }
@@ -345,7 +363,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
 
   /// Jump, double-jump, or release swinging web
   void jump() {
-    if (isDefeated) return;
+    if (isDefeated || isPullingBoss) return;
     currentPlatform = null;
     if (state == SpideyState.swinging) {
       releaseWeb(withBoost: true);
@@ -400,7 +418,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
 
   /// Fire a web at any target anchor point
   void shootWeb(Vector2 targetAnchor) {
-    if (isDefeated) return;
+    if (isDefeated || isPullingBoss) return;
     if (swingCooldown > 0) return;
     if (!activeGodMode && webFluid < 1.0) {
       AudioManager.instance.playButtonClick();
@@ -471,7 +489,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
 
   /// Release web swing and preserve momentum
   void releaseWeb({bool withBoost = false}) {
-    if (webAnchor == null) return;
+    if (webAnchor == null || isPullingBoss) return;
     AudioManager.instance.playSwing();
 
     // Leave a web mark (using web_swing/4.png) at the anchor tip that dissolves over 7 seconds
@@ -505,7 +523,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
 
   /// Perform combat punch (Punch 1, 18 damage)
   void punch() {
-    if (isDefeated) return;
+    if (isDefeated || isPullingBoss) return;
     if (state == SpideyState.attacking || state == SpideyState.kicking || state == SpideyState.skill1) return;
 
     state = SpideyState.attacking;
@@ -519,7 +537,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
 
   /// Perform combat kick (Punch 2 / Kick, 32 damage, stronger knockback)
   void kick() {
-    if (isDefeated) return;
+    if (isDefeated || isPullingBoss) return;
     if (state == SpideyState.attacking || state == SpideyState.kicking || state == SpideyState.skill1) return;
     if (state == SpideyState.swinging) {
       releaseWeb();
@@ -655,14 +673,17 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
       return;
     }
     if (shieldTimer > 0) {
+      shieldTimer = 0.0; // Shield breaks only when taking damage!
+      _invulnerableTimer = 0.50; // Brief invulnerability window after shield absorption
       AudioManager.instance.playButtonClick();
       Future.microtask(() {
         if (parent != null) {
           parent?.add(
             DamageNumber(
               amount: 0,
+              label: 'BLOCKED',
               position: position - Vector2(0, size.y + 12.0),
-              color: const Color(0xFFFACC15),
+              color: const Color(0xFF00E5FF),
             ),
           );
         }
@@ -698,7 +719,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
 
   /// Perform Skill 1 (Web Shot projectile blast, 35 damage, cooldown, costs 1 web fluid)
   void useSkill1() {
-    if (isDefeated) return;
+    if (isDefeated || isPullingBoss) return;
     if (!activeGodMode && (skill1Cooldown > 0 || webFluid < 1.0)) {
       if (webFluid < 1.0 && skill1Cooldown <= 0) {
         AudioManager.instance.playButtonClick();
@@ -785,7 +806,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
       skill1Cooldown = 0.0;
     } else {
       if (_invulnerableTimer > 0) _invulnerableTimer = math.max(0.0, _invulnerableTimer - dt);
-      if (shieldTimer > 0) shieldTimer = math.max(0.0, shieldTimer - dt);
+      // Note: shieldTimer does not expire with time, only when absorbing damage!
       if (skill1Cooldown > 0) skill1Cooldown = math.max(0.0, skill1Cooldown - dt);
       webFluid = math.min(effectiveMaxWebFluid.toDouble(), webFluid + (effectiveWebFluidRegenRate * dt));
     }
@@ -903,6 +924,10 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
   }
 
   void _updateWebPhysics(double dt) {
+    if (isPullingBoss) {
+      velocity = Vector2.zero();
+      return;
+    }
     _currentSwingDuration += dt;
     if (maxSwingDuration != null && _currentSwingDuration >= maxSwingDuration!) {
       releaseWeb();

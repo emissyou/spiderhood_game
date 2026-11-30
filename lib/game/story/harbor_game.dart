@@ -1318,13 +1318,14 @@ class HarborGame extends FlameGame
     final worldPoint = camera.globalToLocal(event.localPosition);
     lastPointerWorldPosition = worldPoint;
 
-    // Chapter 5: When tapping/holding the flying boss, web pulls him to the ground for 3s (5s cooldown)
+    if (player.isPullingBoss) return;
+
+    // Chapter 5: When tapping/clicking the flying boss in air, hook and pull him down with web frame
     if (isFinalBossShowdown && boss.canBePulledDown) {
       final bossCenter = Vector2(boss.position.x, boss.position.y - boss.size.y * 0.5);
-      if ((worldPoint - bossCenter).length < 120.0) {
+      if ((worldPoint - bossCenter).length < 160.0) {
         final pulled = boss.pullDownByWeb(player);
         if (pulled) {
-          player.shootWeb(bossCenter);
           return;
         }
       }
@@ -1340,6 +1341,7 @@ class HarborGame extends FlameGame
   @override
   void onTapUp(TapUpEvent event) {
     super.onTapUp(event);
+    if (player.isPullingBoss) return;
     if (player.state == SpideyState.swinging) {
       player.releaseWeb(withBoost: true);
     }
@@ -1348,6 +1350,7 @@ class HarborGame extends FlameGame
   @override
   void onTapCancel(TapCancelEvent event) {
     super.onTapCancel(event);
+    if (player.isPullingBoss) return;
     if (player.state == SpideyState.swinging) {
       player.releaseWeb(withBoost: true);
     }
@@ -1372,14 +1375,14 @@ class HarborGame extends FlameGame
       player.releaseWeb(withBoost: true);
     }
 
-    // Chapter 5: When pressing swing near flying boss, web pulls him to the ground for 3s
+    if (player.isPullingBoss) return;
+
+    // Chapter 5: When pressing swing near flying boss, web pulls him to the ground
     if (isFinalBossShowdown && boss.canBePulledDown) {
-      final bossCenter = Vector2(boss.position.x, boss.position.y - boss.size.y * 0.5);
       final dist = (player.position - boss.position).length;
-      if (dist < 520.0) {
+      if (dist < 560.0) {
         final pulled = boss.pullDownByWeb(player);
         if (pulled) {
-          player.shootWeb(bossCenter);
           return;
         }
       }

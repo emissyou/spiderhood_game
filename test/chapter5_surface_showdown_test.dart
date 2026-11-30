@@ -226,12 +226,20 @@ void main() {
       expect(boss.isFlying, isTrue);
       expect(boss.canBePulledDown, isTrue);
 
-      // Spidey shoots web and pulls boss to the ground
+      // Spidey shoots web and hooks the boss in mid-air with web frame
       final pulled = boss.pullDownByWeb(spidey);
       expect(pulled, isTrue);
+      expect(boss.isBeingPulledDown, isTrue);
+      expect(spidey.isPullingBoss, isTrue);
+      expect(spidey.state, equals(SpideyState.swinging)); // Uses web frame
+
+      // Complete pull-down animation (~1.1s)
+      boss.update(1.1);
+      expect(boss.isBeingPulledDown, isFalse);
       expect(boss.isGroundedByWeb, isTrue);
       expect(boss.webPullGroundedTimer, closeTo(3.0, 0.05));
       expect(boss.position.y, equals(spidey.position.y));
+      expect(spidey.isPullingBoss, isFalse);
 
       // Player attacks boss while grounded
       final hpBefore = boss.health;
