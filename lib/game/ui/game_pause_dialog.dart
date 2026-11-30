@@ -99,18 +99,7 @@ class GamePauseDialog extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
 
-                  // 3. Restart Story from Beginning (Story mode only)
-                  if (onRestartStory != null) ...[
-                    _buildUniformButton(
-                      text: 'RESTART STORY ↺',
-                      color: const Color(0xFFEA580C),
-                      textColor: Colors.white,
-                      onTap: onRestartStory!,
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-
-                  // 4. Godmode Toggle (Optional dev/accessibility tool)
+                  // 3. Godmode Toggle (Optional dev/accessibility tool)
                   if (onToggleGodMode != null && isGodMode != null) ...[
                     _buildUniformButton(
                       text: isGodMode!

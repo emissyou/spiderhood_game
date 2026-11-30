@@ -7,6 +7,7 @@ import 'package:spideyhood/game/actors/enemies/viper_guard.dart';
 import 'package:spideyhood/game/actors/player/spidey.dart';
 import 'package:spideyhood/game/components/damage_number.dart';
 import 'package:spideyhood/game/components/gun_bullet.dart';
+import 'package:spideyhood/game/components/hex_shield_renderer.dart';
 import 'package:spideyhood/game/services/audio_manager.dart';
 import 'package:spideyhood/game/story/underground_harbor_game.dart';
 import 'package:spideyhood/game/story/warehouse_platform.dart';
@@ -376,7 +377,7 @@ class MinionWithGun extends PositionComponent with CollisionCallbacks, HasGameRe
             amount: 0,
             label: 'SHIELDED',
             position: dmgPos,
-            color: const Color(0xFF38BDF8),
+            color: const Color(0xFFFF1744),
           ));
         }
       });
@@ -496,80 +497,19 @@ class MinionWithGun extends PositionComponent with CollisionCallbacks, HasGameRe
 
     canvas.restore();
 
-    // Protective Cyber Shield bubble when marksman is shielded by active guards
+    // Protective Enemy Shield (Red twin curved deflector brackets with top-right orb)
     if (!isDefeated && isShielded) {
       final shieldCenter = Offset(0.0, -size.y * 0.5);
-      final shieldRect = Rect.fromCenter(
+      HexShieldRenderer.renderBubble(
+        canvas: canvas,
         center: shieldCenter,
-        width: size.x * 1.40,
-        height: size.y * 1.18,
+        width: size.x * 1.5,
+        height: size.y * 1.25,
+        animTime: _walkAnimTimer,
+        primaryColor: const Color(0xFFFF1744),
       );
 
-      // 1. Radiant Glowing Halo
-      final glowPaint = Paint()
-        ..color = const Color(0xFF00F0FF).withValues(alpha: 0.40)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8.0);
-      canvas.drawOval(shieldRect.inflate(3.5), glowPaint);
-
-      // 2. Cyan Forcefield Fill
-      final fillPaint = Paint()
-        ..shader = RadialGradient(
-          colors: [
-            const Color(0xFFBAE6FD).withValues(alpha: 0.35),
-            const Color(0xFF00F0FF).withValues(alpha: 0.22),
-            const Color(0xFF0284C7).withValues(alpha: 0.45),
-          ],
-          stops: const [0.0, 0.7, 1.0],
-        ).createShader(shieldRect);
-      canvas.drawOval(shieldRect, fillPaint);
-
-      // 3. Cyber Shield Grid Details
-      final latticePaint = Paint()
-        ..color = const Color(0xFFBAE6FD).withValues(alpha: 0.45)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0;
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: shieldCenter,
-          width: shieldRect.width * 0.70,
-          height: shieldRect.height * 0.70,
-        ),
-        latticePaint,
-      );
-      canvas.drawLine(
-        Offset(shieldCenter.dx - shieldRect.width * 0.46, shieldCenter.dy),
-        Offset(shieldCenter.dx + shieldRect.width * 0.46, shieldCenter.dy),
-        latticePaint,
-      );
-
-      // 4. Dual Cyan Energy Borders
-      final borderPaint = Paint()
-        ..color = const Color(0xFF38BDF8).withValues(alpha: 0.95)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0;
-      canvas.drawOval(shieldRect, borderPaint);
-
-      final innerRimPaint = Paint()
-        ..color = Colors.white.withValues(alpha: 0.8)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0;
-      canvas.drawOval(shieldRect.deflate(2.0), innerRimPaint);
-
-      // 5. Specular Glint Arc
-      final glintPaint = Paint()
-        ..color = Colors.white.withValues(alpha: 0.9)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0
-        ..strokeCap = StrokeCap.round;
-      canvas.drawArc(
-        shieldRect.deflate(3.0),
-        math.pi * 1.15,
-        math.pi * 0.40,
-        false,
-        glintPaint,
-      );
-
-      // "SHIELDED" tag indicator above head
+      // "SHIELDED" tag indicator above head (Red)
       const shieldTagW = 46.0;
       const shieldTagH = 10.0;
       final tagY = -size.y - 20.0;
@@ -578,9 +518,9 @@ class MinionWithGun extends PositionComponent with CollisionCallbacks, HasGameRe
         width: shieldTagW,
         height: shieldTagH,
       );
-      final tagBg = Paint()..color = const Color(0xFF0369A1);
+      final tagBg = Paint()..color = const Color(0xFF7F1D1D);
       final tagBorder = Paint()
-        ..color = const Color(0xFF38BDF8)
+        ..color = const Color(0xFFFF1744)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.0;
       canvas.drawRRect(RRect.fromRectAndRadius(tagRect, const Radius.circular(3)), tagBg);
@@ -590,7 +530,7 @@ class MinionWithGun extends PositionComponent with CollisionCallbacks, HasGameRe
         text: const TextSpan(
           text: 'SHIELDED',
           style: TextStyle(
-            color: Color(0xFFE0F2FE),
+            color: Color(0xFFFEE2E2),
             fontSize: 6.5,
             fontWeight: FontWeight.w900,
             fontFamily: 'monospace',

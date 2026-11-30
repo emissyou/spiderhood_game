@@ -221,7 +221,8 @@ class HexShieldRenderer {
     canvas.restore();
   }
 
-  /// Renders a full 360-degree sci-fi holographic energy sphere/capsule shield around the character.
+  /// Renders twin curved cyan/blue deflector shield arcs `(` and `)` flanking the character,
+  /// with a glowing top-right satellite energy node (matching user reference).
   static void renderBubble({
     required Canvas canvas,
     required Offset center,
@@ -233,100 +234,143 @@ class HexShieldRenderer {
     canvas.save();
     canvas.translate(center.dx, center.dy);
 
-    final pulse = math.sin(animTime * 4.0) * 0.12 + 0.88;
-    final rx = math.max(width * 0.60, 48.0);
-    final ry = math.max(height * 0.65, 56.0);
-    final bubbleRect = Rect.fromCenter(center: Offset.zero, width: rx * 2.0, height: ry * 2.0);
+    final pulse = math.sin(animTime * 4.5) * 0.10 + 0.90;
+    final rx = math.max(width * 0.58, 38.0);
+    final ry = math.max(height * 0.62, 50.0);
+    final arcRect = Rect.fromCenter(
+      center: Offset.zero,
+      width: rx * 2.0 * pulse,
+      height: ry * 2.0 * pulse,
+    );
+    final outerArcRect = Rect.fromCenter(
+      center: Offset.zero,
+      width: (rx * 2.0 + 8.0) * pulse,
+      height: (ry * 2.0 + 8.0) * pulse,
+    );
 
-    // 1. Ambient outer glow along the full 360-degree forcefield perimeter
-    _glowHaloPaint.color = primaryColor.withValues(alpha: 0.36 * pulse);
-    canvas.drawOval(bubbleRect.inflate(6.0), _glowHaloPaint);
-
-    // 2. Translucent full spherical forcefield body
-    final fillGrad = RadialGradient(
-      center: const Alignment(0, -0.05),
+    // Subtle interior forcefield shimmer between the two arcs
+    final fieldGrad = RadialGradient(
+      center: Alignment.center,
       radius: 0.95,
       colors: [
-        primaryColor.withValues(alpha: 0.05 * pulse),
-        primaryColor.withValues(alpha: 0.22 * pulse),
         primaryColor.withValues(alpha: 0.08 * pulse),
+        primaryColor.withValues(alpha: 0.02 * pulse),
       ],
-      stops: const [0.0, 0.70, 1.0],
-    ).createShader(bubbleRect);
-    canvas.drawOval(bubbleRect, Paint()..shader = fillGrad);
+      stops: const [0.0, 1.0],
+    ).createShader(arcRect);
+    canvas.drawOval(arcRect, Paint()..shader = fieldGrad);
 
-    // 3. Dual glowing 360-degree rounded rims (outer neon cyan + inner white rim)
-    final borderPaint = Paint()
-      ..color = primaryColor.withValues(alpha: 0.90 * pulse)
+    // Left and right arc angles:
+    // Left arc `(` is centered at pi (180 deg), sweeping ~122.4 degrees (math.pi * 0.68)
+    const sweepAngle = math.pi * 0.68;
+    final leftStart = math.pi - (sweepAngle * 0.5);
+    // Right arc `)` is centered at 0 (0 deg), sweeping ~122.4 degrees
+    final rightStart = -(sweepAngle * 0.5);
+
+    // 1. Soft Outer Neon Glow for both arcs
+    final glowPaint = Paint()
+      ..color = primaryColor.withValues(alpha: 0.45 * pulse)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4;
-    canvas.drawOval(bubbleRect, borderPaint);
+      ..strokeWidth = 10.0
+      ..strokeCap = StrokeCap.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7.0);
 
-    final innerRim = Paint()
-      ..color = Colors.white.withValues(alpha: 0.75)
+    canvas.drawArc(arcRect, leftStart, sweepAngle, false, glowPaint);
+    canvas.drawArc(arcRect, rightStart, sweepAngle, false, glowPaint);
+
+    // 2. Secondary Thin Outer Energy Echo / Ripple (dual-layer bracket look)
+    final echoPaint = Paint()
+      ..color = primaryColor.withValues(alpha: 0.32 * pulse)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1;
-    canvas.drawOval(bubbleRect.deflate(2.2), innerRim);
-
-    // 4. Hexagonal Honeycomb Lattice clipped neatly inside the full sphere
-    canvas.save();
-    final clipPath = Path()..addOval(bubbleRect);
-    canvas.clipPath(clipPath);
-
-    const int rows = 7;
-    for (int row = 0; row < rows; row++) {
-      final v = (row + 0.5) / rows;
-      final cellY = ry * (v - 0.5) * 1.85;
-      final normY = (cellY / ry).clamp(-1.0, 1.0);
-      final rowW = math.sqrt(math.max(0.0, 1.0 - (normY * normY))) * rx * 1.85;
-
-      final cols = 4 + (3 - (row - 3).abs());
-      for (int c = 0; c < cols; c++) {
-        final u = (c + 0.5) / cols;
-        final cellX = (u - 0.5) * rowW;
-
-        final hx = rx * 0.13;
-        final hy = ry * 0.11;
-        final cellShimmer = math.sin(animTime * 4.5 + row * 1.8 + c * 2.2) * 0.20 + 0.80;
-
-        final hexPath = Path();
-        for (int i = 0; i < 6; i++) {
-          final a = i * (math.pi / 3.0) + (math.pi / 6.0);
-          final px = cellX + hx * math.cos(a);
-          final py = cellY + hy * math.sin(a);
-          if (i == 0) {
-            hexPath.moveTo(px, py);
-          } else {
-            hexPath.lineTo(px, py);
-          }
-        }
-        hexPath.close();
-
-        _hexFillPaint.color = primaryColor.withValues(alpha: 0.10 * cellShimmer);
-        canvas.drawPath(hexPath, _hexFillPaint);
-
-        _hexStrokePaint
-          ..color = primaryColor.withValues(alpha: 0.65 * cellShimmer)
-          ..strokeWidth = 1.0;
-        canvas.drawPath(hexPath, _hexStrokePaint);
-      }
-    }
-    canvas.restore();
-
-    // 5. Dual orbiting high-energy sweeps around the shield circumference
-    final sweepAngle1 = animTime * 3.0;
-    _arcPaint
-      ..color = Colors.white.withValues(alpha: 0.90)
-      ..strokeWidth = 2.4
+      ..strokeWidth = 1.6
       ..strokeCap = StrokeCap.round;
-    canvas.drawArc(bubbleRect.inflate(1.2), sweepAngle1, math.pi * 0.35, false, _arcPaint);
 
-    final sweepAngle2 = -animTime * 2.2 + math.pi;
-    _arcPaint
-      ..color = primaryColor.withValues(alpha: 0.90)
+    const echoSweep = sweepAngle * 0.85;
+    final leftEchoStart = math.pi - (echoSweep * 0.5);
+    final rightEchoStart = -(echoSweep * 0.5);
+    canvas.drawArc(outerArcRect, leftEchoStart, echoSweep, false, echoPaint);
+    canvas.drawArc(outerArcRect, rightEchoStart, echoSweep, false, echoPaint);
+
+    // 3. Main Vibrant Cyan Arc Body (the blue brackets `(` and `)`)
+    final mainArcPaint = Paint()
+      ..color = primaryColor.withValues(alpha: 0.95)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5.2
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawArc(arcRect, leftStart, sweepAngle, false, mainArcPaint);
+    canvas.drawArc(arcRect, rightStart, sweepAngle, false, mainArcPaint);
+
+    // 4. Intense White/Pale Cyan Core Filament
+    final corePaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.92)
+      ..style = PaintingStyle.stroke
       ..strokeWidth = 1.8
       ..strokeCap = StrokeCap.round;
-    canvas.drawArc(bubbleRect.inflate(1.2), sweepAngle2, math.pi * 0.25, false, _arcPaint);
+
+    canvas.drawArc(arcRect, leftStart, sweepAngle, false, corePaint);
+    canvas.drawArc(arcRect, rightStart, sweepAngle, false, corePaint);
+
+    // 5. High-Tech Tip Nodes (Small bright energy anchors at the ends of each arc)
+    final tipGlow = Paint()
+      ..color = primaryColor.withValues(alpha: 0.70 * pulse)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.0);
+    final tipCore = Paint()..color = Colors.white;
+
+    final actualRx = rx * pulse;
+    final actualRy = ry * pulse;
+
+    final tipAngles = [
+      leftStart,
+      leftStart + sweepAngle,
+      rightStart,
+      rightStart + sweepAngle,
+    ];
+
+    for (final angle in tipAngles) {
+      final tipPos = Offset(actualRx * math.cos(angle), actualRy * math.sin(angle));
+      canvas.drawCircle(tipPos, 3.2, tipGlow);
+      canvas.drawCircle(tipPos, 1.3, tipCore);
+    }
+
+    // 6. Top-Right Floating Satellite Energy Node (The blue dot from reference image)
+    final orbHoverX = actualRx * 0.68 + math.sin(animTime * 3.5) * 2.0;
+    final orbHoverY = -actualRy * 0.75 + math.cos(animTime * 3.0) * 2.5;
+    final orbCenter = Offset(orbHoverX, orbHoverY);
+
+    // Floating orb halo
+    final orbGlow = Paint()
+      ..color = primaryColor.withValues(alpha: 0.55 * pulse)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5.0);
+    canvas.drawCircle(orbCenter, 7.5, orbGlow);
+
+    // Floating orb solid body
+    final orbBody = Paint()
+      ..color = primaryColor
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(orbCenter, 3.8, orbBody);
+
+    // Floating orb bright core
+    final orbCore = Paint()..color = Colors.white;
+    canvas.drawCircle(orbCenter, 1.5, orbCore);
+
+    // Subtle orbital pulse ring radiating from the blue dot
+    final pulseProgress = (animTime * 2.2) % 1.0;
+    final pulseRadius = 4.0 + pulseProgress * 7.0;
+    final pulseAlpha = (1.0 - pulseProgress).clamp(0.0, 1.0) * 0.65;
+    final pulseRingPaint = Paint()
+      ..color = primaryColor.withValues(alpha: pulseAlpha)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    canvas.drawCircle(orbCenter, pulseRadius, pulseRingPaint);
+
+    // Faint electrical energy connection tether between the orb and the top of the right arc
+    final rightTopTip = Offset(actualRx * math.cos(rightStart), actualRy * math.sin(rightStart));
+    final tetherPaint = Paint()
+      ..color = primaryColor.withValues(alpha: 0.35 * pulse)
+      ..strokeWidth = 1.1
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(orbCenter, rightTopTip, tetherPaint);
 
     canvas.restore();
   }

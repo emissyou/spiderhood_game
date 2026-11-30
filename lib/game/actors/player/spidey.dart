@@ -332,6 +332,10 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
 
   /// Run horizontally (-1.0 for left, 1.0 for right, 0.0 for stop)
   void move(double direction) {
+    if (isDefeated) {
+      _moveInput = 0.0;
+      return;
+    }
     _moveInput = direction;
     if (direction != 0) {
       isFacingRight = direction > 0;
@@ -340,6 +344,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
 
   /// Jump, double-jump, or release swinging web
   void jump() {
+    if (isDefeated) return;
     currentPlatform = null;
     if (state == SpideyState.swinging) {
       releaseWeb(withBoost: true);
@@ -369,6 +374,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
 
   /// Drop down from an elevated platform
   void dropDownPlatform() {
+    if (isDefeated) return;
     if (state == SpideyState.swinging) {
       releaseWeb();
     }
@@ -393,6 +399,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
 
   /// Fire a web at any target anchor point
   void shootWeb(Vector2 targetAnchor) {
+    if (isDefeated) return;
     if (swingCooldown > 0) return;
     if (!activeGodMode && webFluid < 1.0) {
       AudioManager.instance.playButtonClick();
@@ -497,6 +504,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
 
   /// Perform combat punch (Punch 1, 18 damage)
   void punch() {
+    if (isDefeated) return;
     if (state == SpideyState.attacking || state == SpideyState.kicking || state == SpideyState.skill1) return;
 
     state = SpideyState.attacking;
@@ -510,6 +518,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
 
   /// Perform combat kick (Punch 2 / Kick, 32 damage, stronger knockback)
   void kick() {
+    if (isDefeated) return;
     if (state == SpideyState.attacking || state == SpideyState.kicking || state == SpideyState.skill1) return;
     if (state == SpideyState.swinging) {
       releaseWeb();
@@ -687,6 +696,7 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
 
   /// Perform Skill 1 (Web Shot projectile blast, 35 damage, cooldown, costs 1 web fluid)
   void useSkill1() {
+    if (isDefeated) return;
     if (!activeGodMode && (skill1Cooldown > 0 || webFluid < 1.0)) {
       if (webFluid < 1.0 && skill1Cooldown <= 0) {
         AudioManager.instance.playButtonClick();
@@ -730,6 +740,29 @@ class Spidey extends PositionComponent with CollisionCallbacks, HasGameReference
   void update(double dt) {
     super.update(dt);
     _shieldAnimTimer += dt;
+
+    if (isDefeated) {
+      _moveInput = 0.0;
+      velocity.x = 0.0;
+      if (state == SpideyState.swinging) {
+        releaseWeb();
+      }
+      if (!isGrounded) {
+        velocity.y += GameConfig.gravity.y * dt;
+        position += velocity * dt;
+        final effectiveGround = groundLevel + standingOffsetY;
+        if (position.y >= effectiveGround) {
+          position.y = effectiveGround;
+          velocity.y = 0.0;
+          isGrounded = true;
+          state = SpideyState.idle;
+        }
+      } else {
+        velocity.y = 0.0;
+        state = SpideyState.idle;
+      }
+      return;
+    }
 
     if (swingCooldown > 0) {
       swingCooldown = math.max(0.0, swingCooldown - dt);

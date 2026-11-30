@@ -78,8 +78,8 @@ void main() {
     });
   });
 
-  group('Hex Shield Full 360-Degree Forcefield & Boss Flying Buff Removal', () {
-    test('HexShieldRenderer renders full 360-degree rounded forcefield bubble without baseline slice', () {
+  group('Twin Bracket Deflector Shield & Boss Flying Buff Removal', () {
+    test('HexShieldRenderer renders twin bracket deflector shield arcs and satellite orb', () {
       final recorder = PictureRecorder();
       final canvas = Canvas(recorder);
 

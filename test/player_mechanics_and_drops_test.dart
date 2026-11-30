@@ -164,6 +164,30 @@ void main() {
       expect(guard1.health, lessThan(initialHp1));
       expect(guard2.health, equals(initialHp2));
     });
+
+    test('Defeated player cannot move, jump, shoot web, or attack', () {
+      final spidey = Spidey(position: Vector2(100, 300), groundLevel: 300.0);
+      spidey.isGrounded = true;
+      spidey.health = 0.0;
+      expect(spidey.isDefeated, isTrue);
+
+      // Attempt to move
+      spidey.move(1.0);
+      spidey.update(0.1);
+      expect(spidey.velocity.x, equals(0.0));
+
+      // Attempt to jump
+      spidey.jump();
+      expect(spidey.velocity.y, equals(0.0));
+
+      // Attempt to punch / kick / shoot web
+      spidey.punch();
+      expect(spidey.state, equals(SpideyState.idle));
+      spidey.kick();
+      expect(spidey.state, equals(SpideyState.idle));
+      spidey.shootWeb(Vector2(100, 100));
+      expect(spidey.webAnchor, isNull);
+    });
   });
 
   group('WebAmmo & WebMark Effects', () {

@@ -968,7 +968,7 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
     // Offset slightly downwards (+13.0px) so boss boots align firmly with minion and player feet line
     canvas.translate(0, 13.0);
 
-    // 1. Invulnerable Holographic Hex Shield Barrier when waiting at the right side
+    // 1. Invulnerable Twin Bracket Deflector Shield Barrier when waiting at the right side (Enemy Red)
     if (bossState == BossState.waitingRightInvulnerable) {
       HexShieldRenderer.renderBubble(
         canvas: canvas,
@@ -976,7 +976,7 @@ class ViperBoss extends PositionComponent with CollisionCallbacks, HasGameRefere
         width: size.x * 1.9,
         height: size.y * 1.35,
         animTime: _buffAnimTimer,
-        primaryColor: const Color(0xFF00E5FF),
+        primaryColor: const Color(0xFFFF1744),
       );
     }
 
