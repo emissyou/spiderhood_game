@@ -353,9 +353,9 @@ class HarborGame extends FlameGame
     world.add(player);
     world.add(SpideySpeechBubble());
 
-    // 5. Supply Drops on Harbor Platforms (resting cleanly on top of platforms)
-    _spawnDropAt(Vector2(595, 518), DropType.webFluid);
-    _spawnDropAt(Vector2(1528, 471), DropType.shield);
+    // 5. Supply Drops on Harbor Platforms (resting cleanly on top of platforms, lowered by 5px)
+    _spawnDropAt(Vector2(595, 523), DropType.webFluid);
+    _spawnDropAt(Vector2(1528, 476), DropType.shield);
 
     if (isFinalBossShowdown) {
       // Final Showdown on Harbor Surface (Chapter 5)
@@ -363,9 +363,9 @@ class HarborGame extends FlameGame
 
       // Supply Drops resting cleanly across Harbor Surface Platforms and Dock
       _spawnDropAt(Vector2(320, effectiveDockGround), DropType.heal);
-      _spawnDropAt(Vector2(595, 518), DropType.heal);
-      _spawnDropAt(Vector2(1020, 520), DropType.shield);
-      _spawnDropAt(Vector2(1380, 471), DropType.heal);
+      _spawnDropAt(Vector2(595, 523), DropType.heal);
+      _spawnDropAt(Vector2(1020, 525), DropType.shield);
+      _spawnDropAt(Vector2(1380, 476), DropType.heal);
       _spawnDropAt(Vector2(1850, effectiveDockGround), DropType.webFluid);
 
       firstGuard = ViperGuard(position: Vector2(-999, -999), groundLevel: dockGroundLevel);
@@ -862,7 +862,7 @@ class HarborGame extends FlameGame
     final platIdx = _random.nextInt(platforms.length);
     final plat = platforms[platIdx];
     final dropX = plat.position.x + 30.0 + _random.nextDouble() * math.max(10.0, plat.size.x - 60.0);
-    final dropY = plat.position.y;
+    final dropY = plat.position.y == dockGroundLevel ? effectiveDockGround : (plat.position.y + 5.0);
 
     final typeRoll = _random.nextInt(3);
     final type = switch (typeRoll) {

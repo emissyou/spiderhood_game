@@ -195,8 +195,8 @@ class UndergroundHarborGame extends FlameGame
     // 2. Build 3-Floor Platforms
     _setupPlatforms();
 
-    // 2.1 Full Facility Coordinate Grid with X and Y rulers
-    coordinateGrid = UndergroundCoordinateGrid(isVisible: true);
+    // 2.1 Full Facility Coordinate Grid with X and Y rulers (guide lines disabled per user request)
+    coordinateGrid = UndergroundCoordinateGrid(isVisible: false);
     world.add(coordinateGrid);
 
     // 3. Build Ladders & Floating Guides
@@ -239,16 +239,16 @@ class UndergroundHarborGame extends FlameGame
     _spawnBossEncounter();
 
     // 8. Supply Drops (Floor 3, 2, and 1 Health Drops + Utility)
-    // Positioned cleanly to rest directly on top of each floor platform:
+    // Positioned cleanly to rest directly on top of each floor platform (lowered by 5px):
     // Floor 3 Drops (resting on floor3LeftY = 261.0 and floor3CraneY = 319.0)
-    _spawnDropAt(Vector2(420, floor3LeftY), DropType.heal, hasInfiniteLife: true);
-    _spawnDropAt(Vector2(780, floor3CraneY), DropType.webFluid, hasInfiniteLife: true);
+    _spawnDropAt(Vector2(420, floor3LeftY + 5.0), DropType.heal, hasInfiniteLife: true);
+    _spawnDropAt(Vector2(780, floor3CraneY + 5.0), DropType.webFluid, hasInfiniteLife: true);
     // Floor 2 Drops (resting on floor2BasinY = 491.0)
-    _spawnDropAt(Vector2(1100, floor2BasinY), DropType.shield, hasInfiniteLife: true);
-    _spawnDropAt(Vector2(1320, floor2BasinY), DropType.heal, hasInfiniteLife: true);
+    _spawnDropAt(Vector2(1100, floor2BasinY + 5.0), DropType.shield, hasInfiniteLife: true);
+    _spawnDropAt(Vector2(1320, floor2BasinY + 5.0), DropType.heal, hasInfiniteLife: true);
     // Floor 1 Drops (resting on floor1Y = 652.0)
-    _spawnDropAt(Vector2(950, floor1Y), DropType.heal, hasInfiniteLife: true);
-    _spawnDropAt(Vector2(1650, floor1Y), DropType.webFluid, hasInfiniteLife: true);
+    _spawnDropAt(Vector2(950, floor1Y + 5.0), DropType.heal, hasInfiniteLife: true);
+    _spawnDropAt(Vector2(1650, floor1Y + 5.0), DropType.webFluid, hasInfiniteLife: true);
 
     // Initial mission objective banner
     showMissionNotice('MISSION: DEFEAT ALL ENEMIES AND PROCEED INTO DEEPER FLOOR', 5.0);
@@ -929,7 +929,7 @@ class UndergroundHarborGame extends FlameGame
         hasHealth50DropTriggered = true;
         final dropX = (player.position.x + (player.isFacingRight ? 40.0 : -40.0)).clamp(60.0, mapWidth - 60.0);
         final currentPlat = player.currentPlatform ?? platforms.first;
-        final dropY = currentPlat.getYAt(dropX);
+        final dropY = currentPlat.getYAt(dropX) + 5.0;
         _spawnDropAt(Vector2(dropX, dropY), DropType.heal);
         showMissionNotice('EMERGENCY HEALTH DROP RECEIVED! HEAL UP!', 4.0);
       }

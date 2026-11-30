@@ -309,13 +309,13 @@ void main() {
       await game.onLoad();
 
       expect(game.coordinateGrid, isA<UndergroundCoordinateGrid>());
-      expect(game.coordinateGrid.isVisible, isTrue);
+      expect(game.coordinateGrid.isVisible, isFalse);
 
       // Toggle grid
       game.toggleGrid();
-      expect(game.coordinateGrid.isVisible, isFalse);
-      game.toggleGrid();
       expect(game.coordinateGrid.isVisible, isTrue);
+      game.toggleGrid();
+      expect(game.coordinateGrid.isVisible, isFalse);
     });
 
     test('Camera bounds clamping strictly constrains view inside 0..2172 and 0..724 with zero black overlap', () async {
@@ -971,18 +971,18 @@ void main() {
       final newDropCount = game.world.children.whereType<PickupDrop>().length;
       expect(newDropCount, equals(initialDropCount + 1));
 
-      // Verify all supply drops rest on or above platform surfaces (not sunken below)
+      // Verify all supply drops rest on or above platform surfaces (moved lower by 5px per user request)
       final allDrops = game.world.children.whereType<PickupDrop>().toList();
       for (final drop in allDrops) {
         if (drop.position.y < 420.0) {
-          // Floor 3 drops rest at or above floor3CraneY (319.0)
-          expect(drop.position.y, lessThanOrEqualTo(UndergroundHarborGame.floor3CraneY));
+          // Floor 3 drops rest at or above floor3CraneY + 5.0 (324.0)
+          expect(drop.position.y, lessThanOrEqualTo(UndergroundHarborGame.floor3CraneY + 5.0));
         } else if (drop.position.y < 580.0) {
-          // Floor 2 drops rest at or above floor2BasinY (491.0)
-          expect(drop.position.y, lessThanOrEqualTo(UndergroundHarborGame.floor2BasinY));
+          // Floor 2 drops rest at or above floor2BasinY + 5.0 (496.0)
+          expect(drop.position.y, lessThanOrEqualTo(UndergroundHarborGame.floor2BasinY + 5.0));
         } else {
-          // Floor 1 drops rest at or above floor1Y (652.0)
-          expect(drop.position.y, lessThanOrEqualTo(UndergroundHarborGame.floor1Y));
+          // Floor 1 drops rest at or above floor1Y + 5.0 (657.0)
+          expect(drop.position.y, lessThanOrEqualTo(UndergroundHarborGame.floor1Y + 5.0));
         }
       }
     });
